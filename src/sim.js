@@ -1,0 +1,188 @@
+/* ===== 核心：不含畫面，網頁與電腦實驗共用 ===== */
+const W=1200,H=700,MIDX=600,GEN=10,CELL=50,COLS=24,ROWS=14,CLW=100,PCOST=2,FK=1.45;
+let rng=Math.random;
+function setSeed(s){let a=s>>>0;rng=function(){a=(a+0x6D2B79F5)|0;let q=Math.imul(a^(a>>>15),1|a);q=(q+Math.imul(q^(q>>>7),61|q))^q;return((q^(q>>>14))>>>0)/4294967296}}
+const cl=(x,a,b)=>x<a?a:x>b?b:x,rnd=(a,b)=>a+rng()*(b-a);
+const gauss=()=>Math.sqrt(-2*Math.log(1-rng()))*Math.cos(6.2832*rng());
+const DEF={bgL:25,bgR:25,T:20,warm:0,rain:100,pol:0,hab:100,K:300,predOn:1,pred:5,palt:.4,ps0:1,pv0:1,dis:0,wall:0,mig:1,imm:0,disp:50,sexual:1,mut:4,sexSel:0,n:300,c:60,cv:18,v:1,z:1,tv:.15,f:1.4,r0:.2,o0:.3,k0:0};
+const P={...DEF};
+/* 遺傳：每個性狀由 L 個基因座控制，二倍體（共 2L 個等位基因），表現型＝等位基因效應相加 */
+const L=6,NT=5,TK=['c','v','z','r','o'],LIM=[[0,100],[.3,2.5],[.4,2.5],[0,1],[0,1]],MS=[5,.045,.045,.025,.025];
+const tMean=t=>[P.c,P.v,P.z,P.r0,P.o0][t],tSd=t=>[P.cv,P.tv,P.tv,.08,.08][t],locSd=t=>tSd(t)/Math.sqrt(2*L);
+let bugs=[],foods=[],grid=[],preds=[],gen=1,tm=0,hist=[],dead=false,epi=false,evlog=[],hooks={},lastRI=NaN,lastSel=null;
+const cnt={pred:0,starve:0,heat:0,sick:0,pborn:0,pdied:0};
+const Tnow=()=>P.T+P.warm*(gen-1);
+const zopt=()=>cl(1+(20-Tnow())*.04,.4,2.2);
+const rainF=()=>cl(P.rain/100,.2,2);
+const bgEff=s=>cl((s?P.bgR:P.bgL)+P.pol*.5,0,100);
+const sideOf=b=>b.x<MIDX?0:1;
+function bgAt(x){if(P.wall)return bgEff(x<MIDX?0:1);const u=cl((x-(MIDX-CLW))/(2*CLW),0,1);return bgEff(0)*(1-u)+bgEff(1)*u}
+function bounds(){const f=Math.sqrt(P.hab/100);return{x0:W*(1-f)/2,x1:W-W*(1-f)/2,y0:H*(1-f)/2,y1:H-H*(1-f)/2}}
+function pheno(b){for(let t=0;t<NT;t++){let q=0;const o=t*2*L;for(let i=0;i<2*L;i++)q+=b.g[o+i];b[TK[t]]=cl(q,LIM[t][0],LIM[t][1])}}
+function mk(g,k,x,y){const b={g,k,x,y,hx:x,hy:y,a:rng()*6.283,eat:0,alive:true,sex:rng()<.5?0:1,w:1,c:0,v:0,z:0,r:0,o:0};pheno(b);return b}
+function founder(x,y){
+ const g=new Float32Array(NT*2*L);
+ for(let t=0;t<NT;t++){const m=tMean(t)/(2*L),sd=locSd(t);for(let i=0;i<2*L;i++)g[t*2*L+i]=m+gauss()*sd}
+ return mk(g,Math.max(0,P.k0+(P.k0>0?gauss()*.3:0)),x,y);
+}
+function mutate(g,mu){for(let t=0;t<NT;t++)for(let i=0;i<2*L;i++)if(rng()<mu)g[t*2*L+i]+=gauss()*MS[t]}
+function gamete(mo,fa){
+ const g=new Float32Array(NT*2*L);
+ for(let t=0;t<NT;t++)for(let j=0;j<L;j++){const o=t*2*L+2*j;g[o]=mo.g[o+(rng()<.5?0:1)];g[o+1]=fa.g[o+(rng()<.5?0:1)]}
+ return g;
+}
+const mean=(a,k)=>{if(!a.length)return NaN;let s=0;for(const b of a)s+=b[k];return s/a.length};
+const sdev=(a,k)=>{if(a.length<2)return NaN;const m=mean(a,k);let s=0;for(const b of a)s+=(b[k]-m)**2;return Math.sqrt(s/a.length)};
+function eta2(A,B,k){if(A.length<3||B.length<3)return NaN;const mA=mean(A,k),mB=mean(B,k),vw=(sdev(A,k)**2+sdev(B,k)**2)/2,vb=((mA-mB)/2)**2;return vb+vw>1e-9?vb/(vb+vw):NaN}
+function pick(arr,ws,tot){let r=rng()*tot;for(let i=0;i<arr.length;i++){r-=ws[i];if(r<=0)return arr[i]}return arr[arr.length-1]}
+function newPred(){const BD=bounds();return{x:rnd(BD.x0,BD.x1),y:rnd(BD.y0,BD.y1),a:rnd(0,6.28),cd:1,kills:0,s:P.ps0,sp:P.pv0}}
+function record(){
+ const L=[],R=[];for(const b of bugs)(sideOf(b)?R:L).push(b);
+ hist.push({gen,n:bugs.length,nL:L.length,nR:R.length,c:mean(bugs,'c'),cL:mean(L,'c'),cR:mean(R,'c'),bgL:bgEff(0),bgR:bgEff(1),v:mean(bugs,'v'),z:mean(bugs,'z'),zo:zopt(),r:mean(bugs,'r'),o:mean(bugs,'o'),k:mean(bugs,'k'),sdc:sdev(bugs,'c'),Q:eta2(L,R,'c'),RI:lastRI,pred:cnt.pred,starve:cnt.starve,heat:cnt.heat,sick:cnt.sick,T:Tnow(),np:preds.length,ps:mean(preds,'s'),psp:mean(preds,'sp'),pborn:cnt.pborn,pdied:cnt.pdied})
+}
+function newGen(){
+ tm=0;const BD=bounds();foods=[];grid=Array.from({length:COLS*ROWS},()=>[]);
+ const nF=Math.round(P.K*FK*rainF()*(1-P.pol/200)*P.hab/100);
+ for(let i=0;i<nF;i++){const f={x:rnd(BD.x0+4,BD.x1-4),y:rnd(BD.y0+4,BD.y1-4),dead:false};foods.push(f);grid[((f.y/CELL)|0)*COLS+((f.x/CELL)|0)].push(f)}
+ for(const k in cnt)cnt[k]=0;
+}
+function setup(){
+ bugs=[];const BD=bounds();
+ for(let i=0;i<P.n;i++)bugs.push(founder(rnd(BD.x0,BD.x1),rnd(BD.y0,BD.y1)));
+ preds=[];
+ for(let i=0;i<P.pred;i++){const p=newPred();if(P.predOn){p.s=cl(P.ps0+gauss()*.08,.4,2.5);p.sp=cl(P.pv0+gauss()*.08,.5,1.8)}preds.push(p)}
+ hist=[];evlog=[];gen=1;dead=false;epi=false;lastRI=NaN;newGen();record();
+}
+function mv(o,sp,dt,x0,x1,y0,y1){
+ o.x+=Math.cos(o.a)*sp*dt;o.y+=Math.sin(o.a)*sp*dt;
+ if(o.x<x0||o.x>x1){o.a=Math.PI-o.a;o.x=cl(o.x,x0,x1)}
+ if(o.y<y0||o.y>y1){o.a=-o.a;o.y=cl(o.y,y0,y1)}
+}
+function step(dt){
+ if(dead)return;
+ const BD=bounds();
+ if(!P.predOn){while(preds.length<P.pred)preds.push(newPred());if(preds.length>P.pred)preds.length=P.pred}
+ for(const b of bugs){
+  if(!b.alive)continue;
+  let best=null,bd=4900;
+  const cx=cl((b.x/CELL)|0,0,COLS-1),cy=cl((b.y/CELL)|0,0,ROWS-1);
+  for(let gx=Math.max(0,cx-2);gx<=Math.min(COLS-1,cx+2);gx++)for(let gy=Math.max(0,cy-2);gy<=Math.min(ROWS-1,cy+2);gy++){
+   const cell=grid[gy*COLS+gx];
+   for(let i=0;i<cell.length;i++){const f=cell[i];if(f.dead)continue;const q=(f.x-b.x)**2+(f.y-b.y)**2;if(q<bd){bd=q;best=f}}
+  }
+  if(best)b.a=Math.atan2(best.y-b.y,best.x-b.x);
+  else{b.a+=gauss()*.2;if(Math.hypot(b.hx-b.x,b.hy-b.y)>120)b.a=Math.atan2(b.hy-b.y,b.hx-b.x)+gauss()*.3}
+  let lo=BD.x0,hi=BD.x1;
+  if(P.wall){if(b.x<MIDX)hi=MIDX-4;else lo=MIDX+4}
+  mv(b,38*b.v,dt,lo,hi,BD.y0,BD.y1);
+  if(best&&bd<(4+3*b.z)**2){best.dead=true;b.eat++}
+ }
+ for(const p of preds){
+  p.cd-=dt;let tg=null,d=1e9,bestSc=-1e9;
+  if(p.cd<=0)for(const b of bugs){
+   if(!b.alive)continue;
+   const dx=b.x-p.x,dy=b.y-p.y;if(Math.abs(dx)>200||Math.abs(dy)>200)continue;
+   const q=Math.hypot(dx,dy);
+   const orn=(P.sexual&&b.sex===1)?1+.8*b.o:1;
+   const seen=110*(.06+.94*cl((Math.abs(b.c-bgAt(b.x))+30*(p.s-1))/50,0,1))*(.5+.5*b.z)*orn;
+   if(q<seen){const sc=seen-q;if(sc>bestSc){bestSc=sc;d=q;tg=b}}
+  }
+  if(tg)p.a=Math.atan2(tg.y-p.y,tg.x-p.x);else p.a+=gauss()*.15;
+  mv(p,(tg?62:40)*p.sp,dt,BD.x0,BD.x1,BD.y0,BD.y1);
+  if(tg&&d<8){
+   if(rng()<cl(p.sp/(.6+.4*tg.v),.2,1)){tg.alive=false;cnt.pred++;p.kills++;p.cd=1.5+.4*p.kills}else p.cd=.4;
+  }
+ }
+ tm+=dt;if(tm>=GEN)breed();
+}
+function predRound(){
+ if(!P.predOn)return;
+ const pm=P.mut/100*1.5,next=[];
+ for(const p of preds){
+  const cost=PCOST*(.5+.5*p.s)*(.5+.5*p.sp*p.sp),gain=p.kills+P.palt*cost;
+  if(rng()<cl(gain/cost,0,1)){
+   p.kills=0;next.push(p);
+   const E=Math.max(0,gain-cost)*.15;let nk=Math.floor(E)+(rng()<E%1?1:0);
+   while(nk-->0&&next.length<60){cnt.pborn++;next.push({x:p.x+gauss()*30,y:p.y+gauss()*30,a:rnd(0,6.28),cd:1,kills:0,s:cl(p.s+gauss()*pm,.4,2.5),sp:cl(p.sp+gauss()*pm,.5,1.8)})}
+  }else cnt.pdied++;
+ }
+ if(next.length<2&&rng()<.3){const p=newPred();next.push(p);cnt.pborn++}
+ preds=next;
+}
+function breed(){
+ const zo=zopt(),n0=bugs.length,surv=[];
+ for(const b of bugs){
+  if(!b.alive)continue;
+  const need=(.4+.6*b.z*b.v*b.v)*(1+.3*b.r);
+  if(rng()>=b.eat/need){cnt.starve++;continue}
+  if(rng()<Math.min(.85,1.2*Math.max(0,Math.abs(b.z-zo)-.15))){cnt.heat++;continue}
+  const dp=Math.min(.9,(P.dis/100)*(1-b.r)*(.5+.5*n0/P.K)+(epi?.5*(1-b.r):0));
+  if(rng()<dp){cnt.sick++;continue}
+  b.w=1+Math.min(2,Math.max(0,b.eat-need)*.4);
+  surv.push(b);
+ }
+ epi=false;
+ lastSel={b:mean(bugs,'c'),s:mean(surv,'c'),n:n0,ns:surv.length,pr:cnt.pred};
+ const m=P.mut/100,mu=cl(m*(1+P.pol/50),0,.5),BD=bounds();
+ let wsum=0;for(const b of surv)wsum+=b.w;
+ const N=Math.min(Math.round(P.K*1.5),Math.round(wsum*P.f));
+ const kids=[];let cross=0;
+ const place=(kid,mo)=>{
+  let x=mo.hx+gauss()*P.disp,y=mo.hy+gauss()*P.disp;
+  if(P.wall){x=mo.hx<MIDX?cl(x,BD.x0,MIDX-5):cl(x,MIDX+5,BD.x1)}else x=cl(x,BD.x0,BD.x1);
+  y=cl(y,BD.y0,BD.y1);kid.x=kid.hx=x;kid.y=kid.hy=y;
+ };
+ if(P.sexual){
+  const Fm=surv.filter(b=>b.sex===0),Ml=surv.filter(b=>b.sex===1);
+  if(Fm.length&&Ml.length&&N>0){
+   const fws=Fm.map(b=>b.w/(1+.05*b.k));let ft=0;for(const x of fws)ft+=x;
+   const base=Ml.map(b=>b.w*Math.exp(P.sexSel*b.o));
+   for(let i=0;i<N;i++){
+    const mo=pick(Fm,fws,ft);
+    const sig=mo.k>.05?40/mo.k:1e9;
+    let tot=0;
+    const ws=Ml.map((d,j)=>{
+     if(P.wall&&(d.hx<MIDX)!==(mo.hx<MIDX))return 0;
+     const dc=(d.c-mo.c)/sig,sp=P.wall?1:Math.exp(-(((d.hx-mo.hx)/150)**2))+.02;
+     const w=base[j]*Math.exp(-.5*dc*dc)*sp;tot+=w;return w;
+    });
+    const fa=tot>1e-12?pick(Ml,ws,tot):Ml[(rng()*Ml.length)|0];
+    if((mo.hx<MIDX)!==(fa.hx<MIDX))cross++;
+    const g=gamete(mo,fa);mutate(g,mu);
+    const kid=mk(g,Math.max(0,(mo.k+fa.k)/2+gauss()*m*10),0,0);
+    place(kid,mo);kids.push(kid);
+   }
+  }
+ }else if(surv.length&&N>0){
+  const ws=surv.map(b=>b.w);let tot=0;for(const x of ws)tot+=x;
+  for(let i=0;i<N;i++){
+   const p=pick(surv,ws,tot);
+   const g=Float32Array.from(p.g);mutate(g,mu);
+   const kid=mk(g,Math.max(0,p.k+gauss()*m*10),0,0);
+   place(kid,p);kids.push(kid);
+  }
+ }
+ let n0s=0;for(const b of surv)if(b.hx<MIDX)n0s++;
+ const p0=surv.length?n0s/surv.length:0,E=2*p0*(1-p0);
+ lastRI=(P.sexual&&kids.length>=10&&E>.04)?cl(1-(cross/kids.length)/E,0,1):NaN;
+ if(P.wall&&P.mig>0)for(const kd of kids)if(rng()<P.mig/100){kd.x=kd.x<MIDX?rnd(MIDX+5,BD.x1):rnd(BD.x0,MIDX-5);kd.hx=kd.x;kd.hy=kd.y}
+ for(let i=0;i<P.imm;i++)kids.push(founder(rnd(BD.x0,BD.x1),rnd(BD.y0,BD.y1)));
+ predRound();
+ bugs=kids;gen++;dead=bugs.length===0;
+ record();
+ if(hooks.gen)hooks.gen(gen);
+ newGen();
+}
+const EVN={bottleneck:'瓶頸事件（約90%死亡）',epidemic:'疾病爆發',predator:'天敵入侵（+4隻）',pollution:'污染爆發（+60）',flip:'背景反轉',heat:'氣溫驟升（+8°C）'};
+function evt(name){
+ if(name==='bottleneck'){
+  const a=bugs.filter(b=>b.alive);
+  for(let i=a.length-1;i>0;i--){const j=(rng()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]]}
+  bugs=a.slice(0,Math.max(2,Math.round(a.length*.1)));
+ }else if(name==='epidemic')epi=true;
+ else if(name==='predator'){if(P.predOn){for(let i=0;i<4&&preds.length<60;i++)preds.push(newPred())}else P.pred=Math.min(40,P.pred+4)}
+ else if(name==='pollution')P.pol=Math.min(100,P.pol+60);
+ else if(name==='flip'){P.bgL=100-P.bgL;P.bgR=100-P.bgR}
+ else if(name==='heat')P.T=Math.min(40,P.T+8);
+ evlog.push({gen,name:EVN[name]});
+}

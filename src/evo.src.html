@@ -1,0 +1,312 @@
+<title>天擇實驗室</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="代理式天擇與共同演化模擬網頁。蟲、天敵與環境互動：可調整氣候、疾病、污染、隔離、遷徙、基因重組、性擇，觀察族群數量、蟲與天敵的平衡、體色分化與物種形成，圖表可放大並匯出數據。">
+<style>
+/* layout: arena + readout first, then presets, settings, zoomable charts */
+:root{--bg:#eef2ea;--card:#fff;--fg:#1c2a22;--mut:#5d6e63;--line:#cfd9cd;--acc:#1f7a54;--on:#fff;--warn:#b4452f;--s1:#1f7a54;--s2:#c2661b;--s3:#2f6fb0;--s4:#8a4fb3}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111813;--card:#19231c;--fg:#e4eee5;--mut:#93a798;--line:#2d3d32;--acc:#4fc38d;--on:#08130d;--warn:#ff8a70;--s1:#4fc38d;--s2:#f0a055;--s3:#6aa6e8;--s4:#c093e6;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#111813;--card:#19231c;--fg:#e4eee5;--mut:#93a798;--line:#2d3d32;--acc:#4fc38d;--on:#08130d;--warn:#ff8a70;--s1:#4fc38d;--s2:#f0a055;--s3:#6aa6e8;--s4:#c093e6;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.6 system-ui,"PingFang TC","Noto Sans TC",sans-serif}
+main{max-width:1100px;margin:auto;padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
+h1{margin:0;font-size:24px}h2{margin:0 0 6px;font-size:16px}p{margin:0;color:var(--mut)}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;min-width:0}
+canvas{display:block;width:100%;height:auto;border-radius:6px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+button,select{font:inherit;min-height:40px;padding:4px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer}
+button.p,button[aria-pressed="true"].tg,button[aria-pressed="true"].sp{background:var(--acc);color:var(--on);border-color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:8px}
+summary{cursor:pointer;font-weight:700;min-height:32px}
+label{display:block;font-size:14px}label b{float:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:32px;accent-color:var(--acc)}
+#stat{font-variant-numeric:tabular-nums;margin-bottom:8px;display:flex;flex-direction:column;gap:2px}
+#stat div:first-child{font-weight:700}#stat div+div{color:var(--mut);font-size:14px}
+#msg{color:var(--warn);font-weight:700}
+#fieldwrap{position:relative}
+#fs{position:absolute;right:8px;top:8px;min-height:34px;padding:2px 10px;font-size:13px;opacity:.9}
+#fieldwrap.full{position:fixed;inset:0;z-index:30;background:#0b100c;display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#fieldwrap.full canvas{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+#fieldwrap.full #fs{top:max(8px,env(safe-area-inset-top,0px));right:max(8px,env(safe-area-inset-right,0px))}
+#charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.card{border:1px solid var(--line);border-radius:8px;padding:8px;min-width:0;display:flex;flex-direction:column;gap:4px}
+.ct{display:flex;justify-content:space-between;align-items:center;gap:8px}.ct b{font-size:14px}
+.ct button{min-height:34px;padding:2px 10px;font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;min-height:6px}
+.chip{min-height:30px;padding:2px 10px;font-size:13px;border-radius:15px;display:inline-flex;align-items:center;gap:6px;opacity:.45}
+.chip[aria-pressed="true"]{opacity:1}
+.chip i,.lg i{display:inline-block;width:12px;height:12px;border-radius:3px}
+.lg{font-size:13px;display:inline-flex;align-items:center;gap:6px;color:var(--mut)}
+#modal{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+#modal[hidden]{display:none}
+.mbox{background:var(--card);border-radius:10px;padding:12px;width:min(1200px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.mh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+textarea{width:100%;box-sizing:border-box;height:90px;background:var(--bg);color:var(--fg);border:1px solid var(--line)}
+ul{margin:4px 0 0;padding-left:20px;color:var(--mut);font-size:14px}
+</style>
+<main>
+<header><h1>天擇實驗室</h1><p>蟲覓食、躲天敵、繁殖；天敵也會挨餓、繁殖並演化。蟲只在出生地附近活動，後代遺傳親代特徵並帶有突變。</p></header>
+<section>
+<div id="stat" aria-live="polite"><div></div><div></div><div></div></div>
+<div id="fieldwrap"><canvas id="field" width="1200" height="700" aria-label="模擬場地"></canvas><button id="fs">放大場地</button></div>
+<div id="msg"></div>
+<div class="row"><button class="p" id="play">開始</button>
+<button class="sp" data-s="1" aria-pressed="true">1倍</button><button class="sp" data-s="5" aria-pressed="false">5倍</button><button class="sp" data-s="25" aria-pressed="false">25倍</button><button class="sp" data-s="100" aria-pressed="false">100倍</button>
+<button class="tg" id="qual" aria-pressed="false">運算：流暢</button>
+<button id="reset">用目前設定重新開始</button></div>
+<div class="row" id="events"></div>
+<p id="evlog"></p>
+<p>圓點是蟲（深淺＝體色，橘框＝雄蟲鮮豔度），綠點是食物，三角形是天敵（描邊越粗，視力越好）。</p>
+</section>
+<section><h2>快速實驗</h2><div class="row" id="presets"></div></section>
+<section><h2>設定</h2><p>拖動立即生效；標示「重新開始」的項目要按重新開始才會套用。</p><div id="settings"></div></section>
+<section><h2>圖表</h2>
+<div class="row"><label>平滑 <select id="v_smooth"><option value="0">無</option><option value="3">3 代平均</option><option value="5">5 代平均</option><option value="10">10 代平均</option></select></label>
+<label>範圍 <select id="v_last"><option value="0">全部</option><option value="100">最近 100 代</option><option value="50">最近 50 代</option><option value="20">最近 20 代</option></select></label>
+<button class="tg" id="v_zero" aria-pressed="false">縱軸：自動縮放</button></div>
+<p>點「放大」可全螢幕檢視；碰一下圖上任何位置會顯示該代數值；點上方色塊可隱藏或顯示某條線。</p>
+<div id="charts" style="margin-top:10px"></div></section>
+<section><h2>怎麼看這些圖</h2><ul>
+<li><b>蟲與天敵數量</b>：蟲多 → 天敵吃得好、增加 → 蟲減少 → 天敵挨餓減少，如此循環。兩條線漸漸平穩，就是達到平衡。</li>
+<li><b>平衡圖</b>：每一代是一個點。軌跡螺旋縮小到一點代表穩定平衡；一直繞大圈代表持續震盪。</li>
+<li><b>平均體色</b>：實線追著虛線（背景），就是天擇讓保護色變得更好。</li>
+<li><b>天敵特徵</b>：視力上升，代表天敵演化出看穿保護色的能力，蟲與天敵形成演化軍備競賽。</li>
+<li><b>體色 vs 位置</b>：左右背景不同時，體色隨位置漸變（cline）；兩區混合得越多，曲線越平。</li>
+<li><b>分化程度</b>：體色分化＝兩區體色差異占總變異的比例；生殖隔離＝實際跨區交配比預期少多少。有隔離屏障時生殖隔離必為 1，拿掉屏障才有意義。</li>
+<li><b>各代死因</b>：看是哪個因素在淘汰個體，這是解釋結果最直接的證據。</li></ul></section>
+<section><h2>數據</h2><p>複製後貼到試算表，可自己畫圖放進簡報。</p><div class="row"><button id="copy">複製數據 (CSV)</button></div><textarea id="csv" readonly hidden></textarea></section>
+<section><h2>模型限制</h2><ul>
+<li><b>遺傳</b>：體色、速度、體型、抗病力、鮮豔度各由 6 個基因座控制，每個基因座有兩個等位基因，表現型是所有等位基因效應相加。有性生殖時，子代在每個基因座各從父母隨機取一個等位基因（基因重組）；無性生殖則複製親代後突變。突變會隨機改變某個等位基因的效應。</li>
+<li>簡化模型：蟲是離散世代（每代全部換新），天敵是重疊世代；數值不對應任何真實物種；蟲不會主動逃跑，也不會選擇棲地。</li>
+<li>環境負載力是「沒有天敵時能養活的蟲數」；有天敵時，平衡數量通常只有 5～7 成。</li>
+<li>天敵數量過低時，外地天敵會偶爾遷入，避免天敵直接消失而中斷實驗。</li>
+<li>物種判定標準：體色分化 ≥ 0.8，且（有性生殖時）生殖隔離 ≥ 0.9。這是本模型的操作型定義。</li>
+<li>每次結果帶有隨機性。比較條件時，同一組設定請重複至少 3 次。</li></ul></section>
+</main>
+<div id="modal" hidden><div class="mbox"><div class="mh"><b id="mt"></b><button id="mclose">關閉</button></div><div class="chips" id="mchips"></div><canvas id="mc" width="1200" height="640"></canvas></div></div>
+<script>
+/*@CORE@*/
+/* ===== 畫面 ===== */
+const $=s=>document.querySelector(s),css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const view={smooth:0,last:0,zero:false},off={};
+let running=false,speed=1,dtSim=.1,fine=false,zoomDef=null,frame=0,shownLen=0;
+const GROUPS=[
+ ['氣候與棲地',true,[['bgL','左區背景深淺',0,100,1],['bgR','右區背景深淺',0,100,1],['T','基準溫度 (°C)',0,40,1],['warm','每代升溫 (°C)',-.3,.5,.05],['rain','降雨量（正常＝100）',20,200,5],['pol','環境污染',0,100,5],['hab','棲地面積 (%)',30,100,5]]],
+ ['環境負載力、天敵與疾病',true,[['K','環境負載力（無天敵時能養活的蟲數）',100,1000,10],['@predOn','天敵族群變動與演化：開','天敵族群變動與演化：關'],['pred','起始天敵數（重新開始）',0,40,1],['palt','天敵替代食物',0,1,.05],['ps0','天敵起始視力（重新開始）',.5,2,.05],['pv0','天敵起始速度（重新開始）',.5,1.5,.05],['dis','疾病強度',0,100,5]]],
+ ['隔離與遷徙',false,[['@wall','隔離屏障：開（中間有牆）','隔離屏障：關'],['mig','有屏障時的區域遷徙率 (%)',0,20,.5],['imm','外地遷入（隻／代）',0,20,1],['disp','後代擴散距離 (px)',10,200,5]]],
+ ['遺傳與繁殖',false,[['@sexual','有性生殖（含基因重組）：開','無性生殖：開（點此改回有性）'],['mut','突變幅度 (%)',0,15,.5],['sexSel','性擇強度',0,5,.5],['f','生育力（每個存活者基本子代）',.8,2.5,.1]]],
+ ['起始特徵（重新開始生效）',false,[['n','起始數量',20,1000,10],['c','平均體色 (0淺–100深)',0,100,1],['cv','體色個體差異',0,30,1],['v','平均速度',.4,2,.1],['z','平均體型',.5,2,.1],['tv','速度與體型差異',0,.4,.05],['r0','起始抗病力',0,1,.05],['o0','起始鮮豔度',0,1,.05],['k0','起始擇偶挑剔度（體色相似）',0,10,.5]]]
+];
+const TOG=[];
+const sbox=$('#settings');
+for(const [title,open,items] of GROUPS){
+ const d=document.createElement('details');d.open=open;d.innerHTML=`<summary>${title}</summary><div class="grid" style="margin-top:8px"></div>`;
+ const box=d.querySelector('.grid');
+ for(const it of items){
+  if(it[0][0]==='@'){const k=it[0].slice(1),b=document.createElement('button');b.className='tg';b.id='t_'+k;b.onclick=()=>{P[k]=P[k]?0:1;syncUI();draw()};TOG.push([k,it[1],it[2]]);box.append(b)}
+  else{const [k,name,min,max,st]=it,l=document.createElement('label');l.innerHTML=`${name}<b id="o_${k}"></b><input type="range" id="i_${k}" min="${min}" max="${max}" step="${st}">`;box.append(l);l.querySelector('input').oninput=e=>{P[k]=+e.target.value;$('#o_'+k).textContent=P[k];draw()}}
+ }
+ sbox.append(d);
+}
+function syncUI(){
+ for(const k in DEF){const i=$('#i_'+k);if(i){i.value=P[k];$('#o_'+k).textContent=P[k]}}
+ for(const [k,on,offt] of TOG){const b=$('#t_'+k);b.textContent=P[k]?on:offt;b.setAttribute('aria-pressed',!!P[k])}
+ $('#evlog').textContent=evlog.length?'事件記錄：'+evlog.map(e=>`第${e.gen}代 ${e.name}`).join('；'):'事件記錄：尚無';
+}
+const setP=o=>{Object.assign(P,DEF,o);syncUI()};
+for(const [name,o] of [['基準組',{}],['兩種棲地（異域分化）',{bgL:15,bgR:85,wall:1,mig:.5,k0:1,c:50,cv:14}],['無天敵對照',{predOn:0,pred:0}],['天敵數量固定',{predOn:0,pred:6}],['氣候暖化',{warm:.2}],['疾病流行',{dis:50}],['性擇競賽',{sexSel:3}],['食物短缺',{K:150,rain:60}],['無性生殖',{sexual:0}]]){
+ const b=document.createElement('button');b.textContent=name;b.onclick=()=>{setP(o);restart()};$('#presets').append(b)
+}
+for(const k of Object.keys(EVN)){const b=document.createElement('button');b.textContent=EVN[k].replace(/（.*）/,'');b.title=EVN[k];b.onclick=()=>{evt(k);syncUI();draw();renderAll()};$('#events').append(b)}
+/* 場地 */
+const gray=v=>`hsl(40 12% ${90-v*.8}%)`;
+function draw(){
+ const cv=$('#field'),g=cv.getContext('2d'),BD=bounds();
+ const gL=gray(bgEff(0)),gR=gray(bgEff(1));
+ if(P.wall){g.fillStyle=gL;g.fillRect(0,0,MIDX,H);g.fillStyle=gR;g.fillRect(MIDX,0,W-MIDX,H)}
+ else{g.fillStyle=gL;g.fillRect(0,0,MIDX-CLW,H);g.fillStyle=gR;g.fillRect(MIDX+CLW,0,W-MIDX-CLW,H);const gr=g.createLinearGradient(MIDX-CLW,0,MIDX+CLW,0);gr.addColorStop(0,gL);gr.addColorStop(1,gR);g.fillStyle=gr;g.fillRect(MIDX-CLW,0,2*CLW,H)}
+ g.fillStyle='#3f9b4f';for(const f of foods)if(!f.dead)g.fillRect(f.x-2.5,f.y-2.5,5,5);
+ for(const b of bugs)if(b.alive){const r=4+3.5*b.z;g.fillStyle=gray(b.c);g.beginPath();g.arc(b.x,b.y,r,0,7);g.fill();if(P.sexual&&b.sex===1){g.strokeStyle='#e8651c';g.lineWidth=.8+3*b.o;g.stroke()}}
+ g.fillStyle='#e8651c';g.strokeStyle='#fff';
+ for(const p of preds){g.save();g.translate(p.x,p.y);g.rotate(p.a);const sz=11+8*p.sp;g.lineWidth=.5+2.5*Math.max(0,p.s-.4);g.beginPath();g.moveTo(sz,0);g.lineTo(-sz*.7,sz*.6);g.lineTo(-sz*.7,-sz*.6);g.closePath();g.fill();g.stroke();g.restore()}
+ g.fillStyle='rgba(0,0,0,.45)';g.fillRect(0,0,W,BD.y0);g.fillRect(0,BD.y1,W,H-BD.y1);g.fillRect(0,BD.y0,BD.x0,BD.y1-BD.y0);g.fillRect(BD.x1,BD.y0,W-BD.x1,BD.y1-BD.y0);
+ if(P.wall){g.fillStyle='rgba(20,20,20,.85)';g.fillRect(MIDX-4,0,8,H)}
+ g.fillStyle='rgba(0,0,0,.55)';g.font='bold 22px system-ui';g.textAlign='left';g.fillText('左區',12,28);g.textAlign='right';g.fillText('右區',W-12,28);
+ const h=hist[hist.length-1],alive=bugs.filter(b=>b.alive).length;
+ const st=$('#stat').children;
+ st[0].textContent=`第 ${gen} 代 · 蟲 ${alive}／${bugs.length}（左 ${h.nL}、右 ${h.nR}） · 天敵 ${preds.length} · 溫度 ${Tnow().toFixed(1)}°C（最適體型 ${zopt().toFixed(2)}）`;
+ st[1].textContent=`上一代：被吃 ${h.pred}、餓死 ${h.starve}、溫度 ${h.heat}、疾病 ${h.sick}；天敵新生 ${h.pborn}、死亡 ${h.pdied}`;
+ st[2].textContent='判定：'+verdict(h);
+ $('#msg').textContent=dead?'蟲族群滅絕了。調整設定後按「重新開始」。':'';
+ $('#play').textContent=running?'暫停':'開始';
+}
+function verdict(h){
+ const Q=h.Q,RI=h.RI;
+ if(!Number.isFinite(Q))return'兩區各需至少 3 隻才能計算分化';
+ if(Q<.3)return'兩區仍是同一個族群（體色分化 '+Q.toFixed(2)+'）';
+ if(Q<.8)return'兩區正在分化（體色分化 '+Q.toFixed(2)+'）';
+ if(P.wall)return'被屏障隔開的兩區體色已明顯分化；拿掉屏障後若仍不混合，才算分成兩個物種';
+ if(!P.sexual)return'體色已明顯分成兩群（無性生殖，以特徵差異判定）';
+ if(Number.isFinite(RI)&&RI>=.9)return'已分成兩個幾乎不互相交配的族群：以本模型標準，等同兩個物種';
+ return'體色已明顯不同，但兩邊仍會交配，尚未成為不同物種';
+}
+/* 圖表 */
+const CH=[
+ {id:'pop',t:'族群數量',s:[{k:'n',l:'全部',c:'--s3'},{k:'nL',l:'左區',c:'--s1'},{k:'nR',l:'右區',c:'--s2'}],zero:true},
+ {id:'pp',t:'蟲與天敵數量',s:[{k:'n',l:'蟲（左軸）',c:'--s1'},{k:'np',l:'天敵（右軸）',c:'--warn',ax:1}]},
+ {id:'phase',t:'平衡圖：蟲數 vs 天敵數',type:'phase',lg:[['軌跡（越新越深）','--s3'],['近期平均','--warn']]},
+ {id:'ptr',t:'天敵特徵（視力、速度）',s:[{k:'ps',l:'視力',c:'--s3'},{k:'psp',l:'速度',c:'--s4'}]},
+ {id:'col',t:'平均體色（虛線＝背景）',s:[{k:'c',l:'全部',c:'--s3'},{k:'cL',l:'左區',c:'--s1'},{k:'cR',l:'右區',c:'--s2'},{k:'bgL',l:'左背景',c:'--s1',d:1,ns:1},{k:'bgR',l:'右背景',c:'--s2',d:1,ns:1}]},
+ {id:'cline',t:'體色 vs 位置（目前這一代）',type:'cline',lg:[['各位置平均體色','--s3'],['背景（虛線）','--mut']]},
+ {id:'hist',t:'體色分布（目前這一代）',type:'hist',lg:[['左區','--s1'],['右區','--s2']]},
+ {id:'spd',t:'平均速度與體型',s:[{k:'v',l:'速度',c:'--s3'},{k:'z',l:'體型',c:'--s1'},{k:'zo',l:'最適體型',c:'--s2',d:1,ns:1}]},
+ {id:'gene',t:'抗病力、鮮豔度、擇偶挑剔度',s:[{k:'r',l:'抗病力',c:'--s1'},{k:'o',l:'鮮豔度',c:'--s2'},{k:'k',l:'挑剔度（右軸）',c:'--s4',ax:1}]},
+ {id:'div',t:'遺傳多樣性（體色標準差）',s:[{k:'sdc',l:'標準差',c:'--s3'}]},
+ {id:'spec',t:'分化程度',s:[{k:'Q',l:'體色分化',c:'--s1'},{k:'RI',l:'生殖隔離',c:'--s2'}],fixed:[0,1]},
+ {id:'die',t:'各代死因（隻）',s:[{k:'pred',l:'被吃',c:'--warn'},{k:'starve',l:'餓死',c:'--s2'},{k:'heat',l:'溫度',c:'--s3'},{k:'sick',l:'疾病',c:'--s4'}],zero:true}
+];
+const fmt=v=>!Number.isFinite(v)?'–':String(Number(Math.abs(v)>=100?v.toFixed(0):v.toPrecision(3)));
+function smooth(a,w){if(w<2)return a;const o=[];for(let i=0;i<a.length;i++){let s=0,c=0;for(let j=Math.max(0,i-w+1);j<=i;j++)if(Number.isFinite(a[j])){s+=a[j];c++}o.push(c?s/c:NaN)}return o}
+function frameBox(cv,def){const g=cv.getContext('2d'),w=cv.width,h=cv.height,u=w/480;g.clearRect(0,0,w,h);g.textBaseline='alphabetic';return{g,w,h,u}}
+function axesRange(vals,fixed,zero){
+ if(fixed)return fixed;
+ let lo=Infinity,hi=-Infinity;for(const v of vals)if(Number.isFinite(v)){if(v<lo)lo=v;if(v>hi)hi=v}
+ if(lo===Infinity)return[0,1];
+ if(zero)lo=Math.min(0,lo);
+ if(hi-lo<1e-9)hi=lo+1;
+ const pad=(hi-lo)*.08,nn=lo>=0;return[zero&&lo===0?0:(nn?Math.max(0,lo-pad):lo-pad),hi+pad];
+}
+function drawTS(cv,def,hv){
+ const{g,w,h,u}=frameBox(cv,def);
+ const n=hist.length,i0=view.last?Math.max(0,n-view.last):0,len=n-i0;
+ const two=def.s.some(s=>s.ax),L=58*u,Rm=(two?54:14)*u,T=12*u,B=26*u,pw=w-L-Rm,ph=h-T-B;
+ const vis=def.s.filter(s=>!off[def.id+'|'+s.k]),data={};
+ for(const s of def.s){const raw=hist.map(r=>r[s.k]);data[s.k]=(s.ns?raw:smooth(raw,view.smooth)).slice(i0)}
+ const zero=view.zero||def.zero,R=[0,1].map(ax=>{const vals=[];for(const s of vis)if((s.ax||0)===ax)vals.push(...data[s.k]);return axesRange(vals,ax?null:def.fixed,zero)});
+ const X=i=>L+(len>1?i/(len-1):.5)*pw,Y=(ax,v)=>T+ph-(v-R[ax][0])/(R[ax][1]-R[ax][0])*ph;
+ g.font=`${12*u}px system-ui`;g.lineWidth=1;
+ for(let i=0;i<4;i++){
+  const y=T+ph-i/3*ph;g.strokeStyle=css('--line');g.beginPath();g.moveTo(L,y);g.lineTo(L+pw,y);g.stroke();
+  g.fillStyle=css('--mut');g.textAlign='right';g.fillText(fmt(R[0][0]+(R[0][1]-R[0][0])*i/3),L-6*u,y+4*u);
+  if(two){const s1=vis.find(s=>s.ax);g.fillStyle=s1?css(s1.c):css('--mut');g.textAlign='left';g.fillText(fmt(R[1][0]+(R[1][1]-R[1][0])*i/3),L+pw+6*u,y+4*u)}
+ }
+ g.fillStyle=css('--mut');g.textAlign='left';g.fillText('第'+hist[i0].gen+'代',L,h-6*u);g.textAlign='right';g.fillText('第'+hist[n-1].gen+'代',L+pw,h-6*u);
+ g.fillStyle=css('--warn');for(const ev of evlog){const i=ev.gen-1-i0;if(i>=0&&i<len){const x=X(i),y=T+ph;g.beginPath();g.moveTo(x,y);g.lineTo(x-5*u,y+9*u);g.lineTo(x+5*u,y+9*u);g.fill()}}
+ for(const s of vis){
+  const ax=s.ax||0,a=data[s.k];g.strokeStyle=css(s.c);g.fillStyle=css(s.c);g.lineWidth=2.4*u;g.setLineDash(s.d?[7*u,5*u]:[]);g.beginPath();let pen=false,last=-1;
+  for(let i=0;i<len;i++){const v=a[i];if(!Number.isFinite(v)){pen=false;continue}const x=X(i),y=Y(ax,v);pen?g.lineTo(x,y):g.moveTo(x,y);pen=true;last=i}
+  g.stroke();g.setLineDash([]);if(last>=0){g.beginPath();g.arc(X(last),Y(ax,a[last]),3.5*u,0,7);g.fill()}
+ }
+ cv._m={L,pw,len,i0};cv._pts=null;
+ if(hv!=null&&hv>=0&&hv<len){
+  const x=X(hv);g.strokeStyle=css('--mut');g.lineWidth=1;g.beginPath();g.moveTo(x,T);g.lineTo(x,T+ph);g.stroke();
+  tip(g,u,x<L+pw/2?x+8*u:x-8*u,x<L+pw/2,[`第${hist[i0+hv].gen}代`,...vis.map(s=>`${s.l} ${fmt(data[s.k][hv])}`)],T+6*u,vis.map(s=>css(s.c)));
+ }
+}
+function tip(g,u,x,left,lines,y,cols){
+ g.font=`${12*u}px system-ui`;let bw=0;for(const t of lines)bw=Math.max(bw,g.measureText(t).width);bw+=16*u;const bh=lines.length*16*u+8*u,bx=left?x:x-bw;
+ g.fillStyle=css('--card');g.globalAlpha=.94;g.fillRect(bx,y,bw,bh);g.globalAlpha=1;g.strokeStyle=css('--line');g.strokeRect(bx,y,bw,bh);g.textAlign='left';
+ lines.forEach((t,i)=>{g.fillStyle=i&&cols?cols[i-1]:css('--fg');g.fillText(t,bx+8*u,y+16*u*(i+1))});
+}
+function drawPhase(cv,def,hv){
+ const{g,w,h,u}=frameBox(cv,def),n=hist.length,i0=view.last?Math.max(0,n-view.last):0,P2=hist.slice(i0);
+ const L=58*u,Rm=16*u,T=12*u,B=34*u,pw=w-L-Rm,ph=h-T-B,z=view.zero;
+ const rx=axesRange(P2.map(r=>r.n),null,z),ry=axesRange(P2.map(r=>r.np),null,z);
+ const X=v=>L+(v-rx[0])/(rx[1]-rx[0])*pw,Y=v=>T+ph-(v-ry[0])/(ry[1]-ry[0])*ph;
+ g.font=`${12*u}px system-ui`;g.lineWidth=1;
+ for(let i=0;i<4;i++){const y=T+ph-i/3*ph,x=L+i/3*pw;g.strokeStyle=css('--line');g.beginPath();g.moveTo(L,y);g.lineTo(L+pw,y);g.moveTo(x,T);g.lineTo(x,T+ph);g.stroke();
+  g.fillStyle=css('--mut');g.textAlign='right';g.fillText(fmt(ry[0]+(ry[1]-ry[0])*i/3),L-6*u,y+4*u);g.textAlign='center';g.fillText(fmt(rx[0]+(rx[1]-rx[0])*i/3),x,T+ph+14*u)}
+ g.textAlign='center';g.fillStyle=css('--mut');g.fillText('蟲數 →',L+pw/2,h-4*u);
+ g.save();g.translate(12*u,T+ph/2);g.rotate(-Math.PI/2);g.fillText('天敵數 →',0,0);g.restore();
+ const pts=P2.map(r=>[X(r.n),Y(r.np)]);
+ g.strokeStyle=css('--s3');g.lineWidth=2*u;
+ for(let i=1;i<pts.length;i++){g.globalAlpha=.15+.85*i/pts.length;g.beginPath();g.moveTo(pts[i-1][0],pts[i-1][1]);g.lineTo(pts[i][0],pts[i][1]);g.stroke()}
+ g.globalAlpha=1;
+ if(pts.length){g.strokeStyle=css('--mut');g.lineWidth=2*u;g.beginPath();g.arc(pts[0][0],pts[0][1],5*u,0,7);g.stroke();
+  g.fillStyle=css('--s3');g.beginPath();g.arc(pts.at(-1)[0],pts.at(-1)[1],5*u,0,7);g.fill()}
+ const rec=P2.slice(-15);if(rec.length>=5){const mx=X(rec.reduce((s,r)=>s+r.n,0)/rec.length),my=Y(rec.reduce((s,r)=>s+r.np,0)/rec.length),a=7*u;
+  g.strokeStyle=css('--warn');g.lineWidth=3*u;g.beginPath();g.moveTo(mx-a,my-a);g.lineTo(mx+a,my+a);g.moveTo(mx+a,my-a);g.lineTo(mx-a,my+a);g.stroke()}
+ cv._m=null;cv._pts=pts;
+ if(hv!=null&&pts[hv]){const[px,py]=pts[hv],r=P2[hv];g.strokeStyle=css('--fg');g.lineWidth=2*u;g.beginPath();g.arc(px,py,7*u,0,7);g.stroke();
+  tip(g,u,px<L+pw/2?px+10*u:px-10*u,px<L+pw/2,[`第${r.gen}代`,`蟲 ${r.n}`,`天敵 ${r.np}`],T+6*u,[css('--s3'),css('--warn')])}
+}
+function frameAxes(g,u,w,h,L,Rm,T,B,yl,yh,xt,fx){
+ const pw=w-L-Rm,ph=h-T-B;g.font=`${12*u}px system-ui`;g.lineWidth=1;
+ for(let i=0;i<4;i++){const y=T+ph-i/3*ph;g.strokeStyle=css('--line');g.beginPath();g.moveTo(L,y);g.lineTo(L+pw,y);g.stroke();g.fillStyle=css('--mut');g.textAlign='right';g.fillText(fmt(yl+(yh-yl)*i/3),L-6*u,y+4*u)}
+ return{pw,ph};
+}
+function drawCline(cv){
+ const{g,w,h,u}=frameBox(cv),L=58*u,Rm=16*u,T=12*u,B=34*u,{pw,ph}=frameAxes(g,u,w,h,L,Rm,T,B,0,100),NB=20,bw=W/NB;
+ const X=x=>L+x/W*pw,Y=v=>T+ph-v/100*ph;
+ g.strokeStyle=css('--mut');g.lineWidth=2*u;g.setLineDash([7*u,5*u]);g.beginPath();for(let x=0;x<=W;x+=10){const y=Y(bgAt(x));x?g.lineTo(X(x),y):g.moveTo(X(x),y)}g.stroke();g.setLineDash([]);
+ if(P.wall){g.strokeStyle=css('--fg');g.lineWidth=3*u;g.beginPath();g.moveTo(X(MIDX),T);g.lineTo(X(MIDX),T+ph);g.stroke()}
+ const bins=Array.from({length:NB},()=>({s:0,n:0}));for(const b of bugs)if(b.alive){const i=Math.min(NB-1,(b.x/bw)|0);bins[i].s+=b.c;bins[i].n++}
+ const mx=Math.max(1,...bins.map(b=>b.n));g.strokeStyle=css('--s3');g.fillStyle=css('--s3');g.lineWidth=2.4*u;g.beginPath();let pen=false;
+ bins.forEach((b,i)=>{if(b.n<2){pen=false;return}const x=X((i+.5)*bw),y=Y(b.s/b.n);pen?g.lineTo(x,y):g.moveTo(x,y);pen=true});g.stroke();
+ bins.forEach((b,i)=>{if(b.n<2)return;g.beginPath();g.arc(X((i+.5)*bw),Y(b.s/b.n),(2+5*Math.sqrt(b.n/mx))*u,0,7);g.fill()});
+ g.fillStyle=css('--mut');g.textAlign='left';g.fillText('左',L,h-6*u);g.textAlign='right';g.fillText('右',L+pw,h-6*u);g.textAlign='center';g.fillText('位置（圓點越大＝該處蟲越多）',L+pw/2,h-6*u);cv._m=null;cv._pts=null;
+}
+function drawHist(cv){
+ const{g,w,h,u}=frameBox(cv),L=58*u,Rm=16*u,T=12*u,B=34*u,NB=10,cs=[Array(NB).fill(0),Array(NB).fill(0)];
+ for(const b of bugs)if(b.alive)cs[sideOf(b)][Math.min(NB-1,(b.c/10)|0)]++;
+ const mx=Math.max(1,...cs[0],...cs[1]),{pw,ph}=frameAxes(g,u,w,h,L,Rm,T,B,0,mx),bw=pw/NB;
+ for(let i=0;i<NB;i++)for(let s=0;s<2;s++){const hh=cs[s][i]/mx*ph;g.fillStyle=css(s?'--s2':'--s1');g.fillRect(L+i*bw+bw*(.08+s*.42),T+ph-hh,bw*.4,hh)}
+ g.fillStyle=css('--mut');g.textAlign='center';for(let i=0;i<NB;i++)g.fillText(i*10+'–'+(i*10+10),L+(i+.5)*bw,h-6*u);cv._m=null;cv._pts=null;
+}
+function drawChart(cv,def,hv){
+ if(def.type==='phase')drawPhase(cv,def,hv);else if(def.type==='cline')drawCline(cv);else if(def.type==='hist')drawHist(cv);else drawTS(cv,def,hv);
+}
+function chipsFor(box,def){
+ box.innerHTML='';
+ if(def.s)for(const s of def.s){const b=document.createElement('button');b.className='chip';b.dataset.id=def.id;b.dataset.k=s.k;b.setAttribute('aria-pressed',!off[def.id+'|'+s.k]);b.innerHTML=`<i style="background:var(${s.c})"></i>${s.l}`;b.onclick=()=>{off[def.id+'|'+s.k]=!off[def.id+'|'+s.k];refreshChips();renderAll()};box.append(b)}
+ else for(const [l,c] of def.lg||[]){const sp=document.createElement('span');sp.className='lg';sp.innerHTML=`<i style="background:var(${c})"></i>${l}`;box.append(sp)}
+}
+function refreshChips(){document.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',!off[b.dataset.id+'|'+b.dataset.k]))}
+function hover(cv,def,ev){
+ const r=cv.getBoundingClientRect(),x=(ev.clientX-r.left)*cv.width/r.width,y=(ev.clientY-r.top)*cv.height/r.height;let hv=null;
+ if(cv._pts){let bd=1e18;cv._pts.forEach((p,i)=>{const q=(p[0]-x)**2+(p[1]-y)**2;if(q<bd){bd=q;hv=i}})}
+ else if(cv._m){const m=cv._m;hv=Math.max(0,Math.min(m.len-1,Math.round((x-m.L)/m.pw*(m.len-1))))}
+ drawChart(cv,def,hv);
+}
+const cards=$('#charts');
+for(const def of CH){
+ const d=document.createElement('div');d.className='card';d.innerHTML=`<div class="ct"><b>${def.t}</b><button data-z="${def.id}">放大</button></div><div class="chips"></div><canvas width="720" height="390"></canvas>`;
+ cards.append(d);const cv=d.querySelector('canvas');def.cv=cv;chipsFor(d.querySelector('.chips'),def);
+ cv.addEventListener('pointerdown',e=>hover(cv,def,e));cv.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')hover(cv,def,e)});cv.addEventListener('pointerleave',()=>drawChart(cv,def));
+ d.querySelector('[data-z]').onclick=()=>openZoom(def);
+}
+const mc=$('#mc');
+mc.addEventListener('pointerdown',e=>zoomDef&&hover(mc,zoomDef,e));mc.addEventListener('pointermove',e=>{if(zoomDef&&e.pointerType==='mouse')hover(mc,zoomDef,e)});mc.addEventListener('pointerleave',()=>zoomDef&&drawChart(mc,zoomDef));
+function openZoom(def){zoomDef=def;$('#mt').textContent=def.t;chipsFor($('#mchips'),def);$('#modal').hidden=false;drawChart(mc,def)}
+function closeZoom(){zoomDef=null;$('#modal').hidden=true}
+$('#mclose').onclick=closeZoom;$('#modal').addEventListener('pointerdown',e=>{if(e.target.id==='modal')closeZoom()});
+addEventListener('keydown',e=>{if(e.key==='Escape'){closeZoom();$('#fieldwrap').classList.remove('full')}});
+function renderAll(){for(const def of CH)drawChart(def.cv,def);if(zoomDef)drawChart(mc,zoomDef)}
+$('#v_smooth').onchange=e=>{view.smooth=+e.target.value;renderAll()};
+$('#v_last').onchange=e=>{view.last=+e.target.value;renderAll()};
+$('#v_zero').onclick=e=>{view.zero=!view.zero;e.target.setAttribute('aria-pressed',view.zero);e.target.textContent=view.zero?'縱軸：從 0 起算':'縱軸：自動縮放';renderAll()};
+$('#fs').onclick=()=>{const w=$('#fieldwrap');w.classList.toggle('full');$('#fs').textContent=w.classList.contains('full')?'關閉':'放大場地'};
+/* 控制 */
+function restart(){setup();shownLen=0;syncUI();draw();renderAll()}
+$('#play').onclick=()=>{if(dead)return;running=!running;draw()};
+$('#reset').onclick=restart;
+$('#qual').onclick=e=>{fine=!fine;dtSim=fine?.05:.1;e.target.textContent=fine?'運算：精細':'運算：流暢';e.target.setAttribute('aria-pressed',fine)};
+document.querySelectorAll('.sp').forEach(b=>b.onclick=()=>{speed=+b.dataset.s;document.querySelectorAll('.sp').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+$('#copy').onclick=()=>{
+ const keys=Object.keys(hist[0]),s=keys.join(',')+'\n'+hist.map(r=>keys.map(k=>Number.isFinite(r[k])?+r[k].toFixed(3):'').join(',')).join('\n');
+ const show=()=>{const a=$('#csv');a.hidden=false;a.value=s;a.select()};
+ navigator.clipboard?navigator.clipboard.writeText(s).then(()=>{$('#copy').textContent='已複製'},show):show();
+};
+setup();syncUI();draw();renderAll();
+let last=performance.now(),acc=0;
+function loop(now){
+ requestAnimationFrame(loop);const fd=Math.min(.05,(now-last)/1000);last=now;frame++;
+ if(running){
+  acc+=fd*speed;const t0=performance.now(),dt=speed<=1?Math.min(dtSim,.05):dtSim;
+  while(acc>=dt){step(dt);acc-=dt;if(performance.now()-t0>22){acc=0;break}}
+  draw();
+  if(shownLen!==hist.length){shownLen=hist.length;renderAll();syncUI()}
+  else if(frame%30===0){drawChart(CH.find(d=>d.id==='cline').cv,CH.find(d=>d.id==='cline'));drawChart(CH.find(d=>d.id==='hist').cv,CH.find(d=>d.id==='hist'))}
+ }
+}
+requestAnimationFrame(loop);
+</script>
