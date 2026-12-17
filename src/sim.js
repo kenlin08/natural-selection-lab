@@ -4,13 +4,13 @@ let rng=Math.random;
 function setSeed(s){let a=s>>>0;rng=function(){a=(a+0x6D2B79F5)|0;let q=Math.imul(a^(a>>>15),1|a);q=(q+Math.imul(q^(q>>>7),61|q))^q;return((q^(q>>>14))>>>0)/4294967296}}
 const cl=(x,a,b)=>x<a?a:x>b?b:x,rnd=(a,b)=>a+rng()*(b-a);
 const gauss=()=>Math.sqrt(-2*Math.log(1-rng()))*Math.cos(6.2832*rng());
-const DEF={bgL:25,bgR:25,T:20,warm:0,rain:100,pol:0,hab:100,K:300,predOn:1,pred:5,palt:.4,ps0:1,pv0:1,dis:0,wall:0,mig:1,imm:0,disp:50,sexual:1,mut:4,sexSel:0,n:300,c:60,cv:18,v:1,z:1,tv:.15,f:1.4,r0:.2,o0:.3,k0:0};
+const DEF={bgL:25,bgR:25,T:20,warm:0,rain:100,pol:0,hab:100,K:300,predOn:1,pred:5,palt:.4,ps0:1,pv0:1,dis:0,wall:0,mig:1,imm:0,disp:50,sexual:1,mut:4,sexSel:0,n:300,c:60,cv:18,v:1,z:1,tv:.15,f:1.4,r0:.2,o0:.3,k0:0,selMode:0,selStr:50,selOpt:50,seed:0};
 const P={...DEF};
 /* 遺傳：每個性狀由 L 個基因座控制，二倍體（共 2L 個等位基因），表現型＝等位基因效應相加 */
 const L=6,NT=5,TK=['c','v','z','r','o'],LIM=[[0,100],[.3,2.5],[.4,2.5],[0,1],[0,1]],MS=[5,.045,.045,.025,.025];
 const tMean=t=>[P.c,P.v,P.z,P.r0,P.o0][t],tSd=t=>[P.cv,P.tv,P.tv,.08,.08][t],locSd=t=>tSd(t)/Math.sqrt(2*L);
 let bugs=[],foods=[],grid=[],preds=[],gen=1,tm=0,hist=[],dead=false,epi=false,evlog=[],hooks={},lastRI=NaN,lastSel=null;
-const cnt={pred:0,starve:0,heat:0,sick:0,pborn:0,pdied:0};
+const cnt={pred:0,starve:0,heat:0,sick:0,sel:0,pborn:0,pdied:0};
 const Tnow=()=>P.T+P.warm*(gen-1);
 const zopt=()=>cl(1+(20-Tnow())*.04,.4,2.2);
 const rainF=()=>cl(P.rain/100,.2,2);
@@ -33,12 +33,20 @@ function gamete(mo,fa){
 }
 const mean=(a,k)=>{if(!a.length)return NaN;let s=0;for(const b of a)s+=b[k];return s/a.length};
 const sdev=(a,k)=>{if(a.length<2)return NaN;const m=mean(a,k);let s=0;for(const b of a)s+=(b[k]-m)**2;return Math.sqrt(s/a.length)};
-function eta2(A,B,k){if(A.length<3||B.length<3)return NaN;const mA=mean(A,k),mB=mean(B,k),vw=(sdev(A,k)**2+sdev(B,k)**2)/2,vb=((mA-mB)/2)**2;return vb+vw>1e-9?vb/(vb+vw):NaN}
+/* 單因子 ANOVA：η² = SS組間 /（SS組間 + SS組內），依各組實際樣本數加權 */
+function eta2(A,B,k){if(A.length<3||B.length<3)return NaN;const nA=A.length,nB=B.length,mA=mean(A,k),mB=mean(B,k),M=(nA*mA+nB*mB)/(nA+nB);
+ const sb=nA*(mA-M)**2+nB*(mB-M)**2,sw=nA*sdev(A,k)**2+nB*sdev(B,k)**2;return sb+sw>1e-9?sb/(sb+sw):NaN}
+/* 基因層次變異（以體色 c 的 2L 個等位基因計）：gA＝各基因座「等位基因效應值」標準差的平均；gW＝個體內兩份等位基因效應值差的平均（|a1−a2|）。
+   基因是連續數值，不是 A/a，所以這不是傳統的等位基因頻率或雜合度。 */
+function geneVar(){let n=bugs.length;if(n<2)return{gA:NaN,gW:NaN};let sA=0,sW=0;
+ for(let j=0;j<L;j++){let s1=0,s2=0;for(const b of bugs){const a=b.g[2*j],c=b.g[2*j+1];s1+=a+c;s2+=a*a+c*c;sW+=Math.abs(a-c)}const m=s1/(2*n);sA+=Math.sqrt(Math.max(0,s2/(2*n)-m*m))}
+ return{gA:sA/L,gW:sW/(n*L)}}
 function pick(arr,ws,tot){let r=rng()*tot;for(let i=0;i<arr.length;i++){r-=ws[i];if(r<=0)return arr[i]}return arr[arr.length-1]}
 function newPred(){const BD=bounds();return{x:rnd(BD.x0,BD.x1),y:rnd(BD.y0,BD.y1),a:rnd(0,6.28),cd:1,kills:0,s:P.ps0,sp:P.pv0}}
 function record(){
  const L=[],R=[];for(const b of bugs)(sideOf(b)?R:L).push(b);
- hist.push({gen,n:bugs.length,nL:L.length,nR:R.length,c:mean(bugs,'c'),cL:mean(L,'c'),cR:mean(R,'c'),bgL:bgEff(0),bgR:bgEff(1),v:mean(bugs,'v'),z:mean(bugs,'z'),zo:zopt(),r:mean(bugs,'r'),o:mean(bugs,'o'),k:mean(bugs,'k'),sdc:sdev(bugs,'c'),Q:eta2(L,R,'c'),RI:lastRI,pred:cnt.pred,starve:cnt.starve,heat:cnt.heat,sick:cnt.sick,T:Tnow(),np:preds.length,ps:mean(preds,'s'),psp:mean(preds,'sp'),pborn:cnt.pborn,pdied:cnt.pdied})
+ let mm=0;for(const b of bugs)mm+=Math.abs(b.c-bgAt(b.x));mm=bugs.length?mm/bugs.length:NaN;const gv=geneVar();
+ hist.push({gen,mm,gA:gv.gA,gW:gv.gW,sel:cnt.sel,n:bugs.length,nL:L.length,nR:R.length,c:mean(bugs,'c'),cL:mean(L,'c'),cR:mean(R,'c'),bgL:bgEff(0),bgR:bgEff(1),v:mean(bugs,'v'),z:mean(bugs,'z'),zo:zopt(),r:mean(bugs,'r'),o:mean(bugs,'o'),k:mean(bugs,'k'),sdc:sdev(bugs,'c'),Q:eta2(L,R,'c'),RI:lastRI,pred:cnt.pred,starve:cnt.starve,heat:cnt.heat,sick:cnt.sick,T:Tnow(),np:preds.length,ps:mean(preds,'s'),psp:mean(preds,'sp'),pborn:cnt.pborn,pdied:cnt.pdied})
 }
 function newGen(){
  tm=0;const BD=bounds();foods=[];grid=Array.from({length:COLS*ROWS},()=>[]);
@@ -47,6 +55,7 @@ function newGen(){
  for(const k in cnt)cnt[k]=0;
 }
 function setup(){
+ if(P.seed>0)setSeed(P.seed);else rng=Math.random;
  bugs=[];const BD=bounds();
  for(let i=0;i<P.n;i++)bugs.push(founder(rnd(BD.x0,BD.x1),rnd(BD.y0,BD.y1)));
  preds=[];
@@ -64,32 +73,36 @@ function step(dt){
  if(!P.predOn){while(preds.length<P.pred)preds.push(newPred());if(preds.length>P.pred)preds.length=P.pred}
  for(const b of bugs){
   if(!b.alive)continue;
-  let best=null,bd=4900;
-  const cx=cl((b.x/CELL)|0,0,COLS-1),cy=cl((b.y/CELL)|0,0,ROWS-1);
-  for(let gx=Math.max(0,cx-2);gx<=Math.min(COLS-1,cx+2);gx++)for(let gy=Math.max(0,cy-2);gy<=Math.min(ROWS-1,cy+2);gy++){
-   const cell=grid[gy*COLS+gx];
-   for(let i=0;i<cell.length;i++){const f=cell[i];if(f.dead)continue;const q=(f.x-b.x)**2+(f.y-b.y)**2;if(q<bd){bd=q;best=f}}
-  }
+  const near=(r)=>{let best=null,bd=r*r;
+   const cx=cl((b.x/CELL)|0,0,COLS-1),cy=cl((b.y/CELL)|0,0,ROWS-1),k=Math.ceil(r/CELL);
+   for(let gx=Math.max(0,cx-k);gx<=Math.min(COLS-1,cx+k);gx++)for(let gy=Math.max(0,cy-k);gy<=Math.min(ROWS-1,cy+k);gy++){
+    const cell=grid[gy*COLS+gx];
+    for(let i=0;i<cell.length;i++){const f=cell[i];if(f.dead)continue;const q=(f.x-b.x)**2+(f.y-b.y)**2;if(q<bd){bd=q;best=f}}
+   }
+   return best};
+  const best=near(70);
   if(best)b.a=Math.atan2(best.y-b.y,best.x-b.x);
   else{b.a+=gauss()*.2;if(Math.hypot(b.hx-b.x,b.hy-b.y)>120)b.a=Math.atan2(b.hy-b.y,b.hx-b.x)+gauss()*.3}
   let lo=BD.x0,hi=BD.x1;
   if(P.wall){if(b.x<MIDX)hi=MIDX-4;else lo=MIDX+4}
   mv(b,38*b.v,dt,lo,hi,BD.y0,BD.y1);
-  if(best&&bd<(4+3*b.z)**2){best.dead=true;b.eat++}
+  /* 移動後以新位置重新找食物並判定是否吃到 */
+  const hit=near(4+3*b.z);if(hit){hit.dead=true;b.eat++}
  }
  for(const p of preds){
-  p.cd-=dt;let tg=null,d=1e9,bestSc=-1e9;
+  p.cd-=dt;let tg=null,bestSc=-1e9;
   if(p.cd<=0)for(const b of bugs){
    if(!b.alive)continue;
    const dx=b.x-p.x,dy=b.y-p.y;if(Math.abs(dx)>200||Math.abs(dy)>200)continue;
    const q=Math.hypot(dx,dy);
    const orn=(P.sexual&&b.sex===1)?1+.8*b.o:1;
    const seen=110*(.06+.94*cl((Math.abs(b.c-bgAt(b.x))+30*(p.s-1))/50,0,1))*(.5+.5*b.z)*orn;
-   if(q<seen){const sc=seen-q;if(sc>bestSc){bestSc=sc;d=q;tg=b}}
+   if(q<seen){const sc=seen-q;if(sc>bestSc){bestSc=sc;tg=b}}
   }
   if(tg)p.a=Math.atan2(tg.y-p.y,tg.x-p.x);else p.a+=gauss()*.15;
   mv(p,(tg?62:40)*p.sp,dt,BD.x0,BD.x1,BD.y0,BD.y1);
-  if(tg&&d<8){
+  /* 移動後以新位置重新計算與獵物的距離再判定捕食 */
+  if(tg&&Math.hypot(tg.x-p.x,tg.y-p.y)<8){
    if(rng()<cl(p.sp/(.6+.4*tg.v),.2,1)){tg.alive=false;cnt.pred++;p.kills++;p.cd=1.5+.4*p.kills}else p.cd=.4;
   }
  }
@@ -106,9 +119,15 @@ function predRound(){
    while(nk-->0&&next.length<60){cnt.pborn++;next.push({x:p.x+gauss()*30,y:p.y+gauss()*30,a:rnd(0,6.28),cd:1,kills:0,s:cl(p.s+gauss()*pm,.4,2.5),sp:cl(p.sp+gauss()*pm,.5,1.8)})}
   }else cnt.pdied++;
  }
- if(next.length<2&&rng()<.3){const p=newPred();next.push(p);cnt.pborn++}
+ if(P.pred>0&&next.length<2&&rng()<.3){const p=newPred();next.push(p);cnt.pborn++}
  preds=next;
 }
+/* 人為天擇（針對體色 c）：傳回存活機率。0=關閉；1=方向性（離目標端越遠越不利）；2=穩定性（接近目標值最有利）；3=分裂性（接近目標值最不利，兩端有利） */
+function selFit(c){const S=P.selStr/100,d=c-P.selOpt;
+ if(P.selMode===1)return 1-S*Math.min(1,Math.abs(d)/100);
+ if(P.selMode===2)return 1-S*(1-Math.exp(-d*d/(2*20*20)));
+ if(P.selMode===3)return 1-S*Math.exp(-d*d/(2*20*20));
+ return 1}
 function breed(){
  const zo=zopt(),n0=bugs.length,surv=[];
  for(const b of bugs){
@@ -118,6 +137,7 @@ function breed(){
   if(rng()<Math.min(.85,1.2*Math.max(0,Math.abs(b.z-zo)-.15))){cnt.heat++;continue}
   const dp=Math.min(.9,(P.dis/100)*(1-b.r)*(.5+.5*n0/P.K)+(epi?.5*(1-b.r):0));
   if(rng()<dp){cnt.sick++;continue}
+  if(P.selMode&&rng()>=selFit(b.c)){cnt.sel++;continue}
   b.w=1+Math.min(2,Math.max(0,b.eat-need)*.4);
   surv.push(b);
  }
@@ -146,7 +166,10 @@ function breed(){
      const dc=(d.c-mo.c)/sig,sp=P.wall?1:Math.exp(-(((d.hx-mo.hx)/150)**2))+.02;
      const w=base[j]*Math.exp(-.5*dc*dc)*sp;tot+=w;return w;
     });
-    const fa=tot>1e-12?pick(Ml,ws,tot):Ml[(rng()*Ml.length)|0];
+    let fa;
+    if(tot>1e-12)fa=pick(Ml,ws,tot);
+    else if(P.wall)continue; /* 屏障開啟且同側沒有可用雄蟲：跳過這次繁殖，不跨越屏障 */
+    else fa=Ml[(rng()*Ml.length)|0];
     if((mo.hx<MIDX)!==(fa.hx<MIDX))cross++;
     const g=gamete(mo,fa);mutate(g,mu);
     const kid=mk(g,Math.max(0,(mo.k+fa.k)/2+gauss()*m*10),0,0);
@@ -164,7 +187,7 @@ function breed(){
  }
  let n0s=0;for(const b of surv)if(b.hx<MIDX)n0s++;
  const p0=surv.length?n0s/surv.length:0,E=2*p0*(1-p0);
- lastRI=(P.sexual&&kids.length>=10&&E>.04)?cl(1-(cross/kids.length)/E,0,1):NaN;
+ lastRI=(P.sexual&&!P.wall&&kids.length>=10&&E>.04)?cl(1-(cross/kids.length)/E,0,1):NaN;
  if(P.wall&&P.mig>0)for(const kd of kids)if(rng()<P.mig/100){kd.x=kd.x<MIDX?rnd(MIDX+5,BD.x1):rnd(BD.x0,MIDX-5);kd.hx=kd.x;kd.hy=kd.y}
  for(let i=0;i<P.imm;i++)kids.push(founder(rnd(BD.x0,BD.x1),rnd(BD.y0,BD.y1)));
  predRound();

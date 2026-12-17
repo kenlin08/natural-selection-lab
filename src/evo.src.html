@@ -14,6 +14,8 @@ canvas{display:block;width:100%;height:auto;border-radius:6px}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
 button,select{font:inherit;min-height:40px;padding:4px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer}
 button.p,button[aria-pressed="true"].tg,button[aria-pressed="true"].sp{background:var(--acc);color:var(--on);border-color:var(--acc)}
+input[type=number],select.f{font:inherit;min-height:40px;box-sizing:border-box;width:100%;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}
+.note{font-size:13px;color:var(--mut);grid-column:1/-1}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
 details{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:8px}
 summary{cursor:pointer;font-weight:700;min-height:32px}
@@ -44,7 +46,7 @@ textarea{width:100%;box-sizing:border-box;height:90px;background:var(--bg);color
 ul{margin:4px 0 0;padding-left:20px;color:var(--mut);font-size:14px}
 </style>
 <main>
-<header><h1>天擇實驗室</h1><p>蟲覓食、躲天敵、繁殖；天敵也會挨餓、繁殖並演化。蟲只在出生地附近活動，後代遺傳親代特徵並帶有突變。</p></header>
+<header><h1>天擇實驗室 <small style="font-size:14px;color:var(--mut)">V2.0</small></h1><p>蟲覓食、躲天敵、繁殖；天敵也會挨餓、繁殖並演化。蟲只在出生地附近活動，後代遺傳親代特徵並帶有突變。</p></header>
 <section>
 <div id="stat" aria-live="polite"><div></div><div></div><div></div></div>
 <div id="fieldwrap"><canvas id="field" width="1200" height="700" aria-label="模擬場地"></canvas><button id="fs">放大場地</button></div>
@@ -66,21 +68,32 @@ ul{margin:4px 0 0;padding-left:20px;color:var(--mut);font-size:14px}
 <p>點「放大」可全螢幕檢視；碰一下圖上任何位置會顯示該代數值；點上方色塊可隱藏或顯示某條線。</p>
 <div id="charts" style="margin-top:10px"></div></section>
 <section><h2>怎麼看這些圖</h2><ul>
-<li><b>蟲與天敵數量</b>：蟲多 → 天敵吃得好、增加 → 蟲減少 → 天敵挨餓減少，如此循環。兩條線漸漸平穩，就是達到平衡。</li>
-<li><b>平衡圖</b>：每一代是一個點。軌跡螺旋縮小到一點代表穩定平衡；一直繞大圈代表持續震盪。</li>
-<li><b>平均體色</b>：實線追著虛線（背景），就是天擇讓保護色變得更好。</li>
+<li><b>蟲與天敵數量</b>：蟲多 → 天敵吃得好、增加 → 蟲減少 → 天敵挨餓減少，如此循環。數量收斂，可能代表趨向動態平衡；有規律的起伏，代表族群震盪。</li>
+<li><b>平衡圖</b>：每一代是一個點。軌跡螺旋縮小到一點，是趨向穩定的動態平衡；一直繞大圈，是持續震盪。</li>
+<li><b>族群數量穩定 ≠ 演化停止</b>：即使數量不變，體色等性狀的基因頻率仍可能一直在變。要看演化，請看體色、天敵特徵與基因層次變異的圖。</li>
+<li><b>平均體色</b>：實線追著虛線（背景），代表體色往背景靠近，常見原因是天敵比較容易吃掉顯眼的蟲。左區、右區只是依位置分成兩組，不一定是兩個獨立族群。</li>
+<li><b>平均保護色差異</b>：每隻蟲的體色與牠所在位置背景色的差，取平均。越低代表整體越像背景。這只是簡化的保護色匹配指標，不等於完整的適應度。</li>
 <li><b>天敵特徵</b>：視力上升，代表天敵演化出看穿保護色的能力，蟲與天敵形成演化軍備競賽。</li>
+<li><b>體色表現型變異</b>：蟲的體色標準差，是外表（表現型）的差異，不能直接代表基因的多樣性。</li>
+<li><b>基因層次變異</b>：用個體基因計算。「等位基因效應值標準差」是每個基因座上所有等位基因效應值的離散程度；「個體內兩份等位基因差」是同一隻蟲在同一基因座兩份等位基因效應值的平均差距。基因效應是連續數值，不是 A／a，所以這兩個不是傳統的等位基因頻率或雜合度。</li>
 <li><b>體色 vs 位置</b>：左右背景不同時，體色隨位置漸變（cline）；兩區混合得越多，曲線越平。</li>
-<li><b>分化程度</b>：體色分化＝兩區體色差異占總變異的比例；生殖隔離＝實際跨區交配比預期少多少。有隔離屏障時生殖隔離必為 1，拿掉屏障才有意義。</li>
+<li><b>左右區域體色差異</b>：η²＝組間平方和 ÷（組間＋組內平方和），依兩側個體數加權，表示左右體色差異占總變異的比例。</li>
+<li><b>跨區交配減少指數</b>：實際跨區交配比預期（隨機交配）少多少。它反映模型中的交配行為，不能直接證明已形成生殖隔離或新物種。屏障開啟時禁止跨區交配，此指數沒有意義（圖上不顯示）；請關閉屏障後再評估。注意：蟲只會和附近的蟲交配，所以就算完全沒有擇偶偏好，這個指數也常在 0.7～0.85；要判斷是不是「偏好」造成的，請和擇偶挑剔度＝0 的對照組比較。</li>
+<li><b>三種天擇模式</b>：方向性＝離目標端越遠存活率越低；穩定性＝越接近目標值越有利；分裂性＝越接近目標值越不利，兩端有利。都會真正改變蟲的存活機率。</li>
 <li><b>各代死因</b>：看是哪個因素在淘汰個體，這是解釋結果最直接的證據。</li></ul></section>
 <section><h2>數據</h2><p>複製後貼到試算表，可自己畫圖放進簡報。</p><div class="row"><button id="copy">複製數據 (CSV)</button></div><textarea id="csv" readonly hidden></textarea></section>
 <section><h2>模型限制</h2><ul>
-<li><b>遺傳</b>：體色、速度、體型、抗病力、鮮豔度各由 6 個基因座控制，每個基因座有兩個等位基因，表現型是所有等位基因效應相加。有性生殖時，子代在每個基因座各從父母隨機取一個等位基因（基因重組）；無性生殖則複製親代後突變。突變會隨機改變某個等位基因的效應。</li>
+<li><b>遺傳</b>：體色、速度、體型、抗病力、鮮豔度各由 6 個基因座控制，每個基因座有兩個等位基因，表現型是所有等位基因效應相加。有性生殖時，子代在每個基因座各從父母隨機取一個等位基因；無性生殖則複製親代後突變。突變會隨機改變某個等位基因的效應。</li>
+<li>基因座目前採獨立分配，沒有模擬基因連鎖。</li>
+<li>配偶選擇性狀（擇偶挑剔度）採簡化遺傳方式：取父母平均再加一點隨機變動。</li>
+<li>天敵的繁殖及遺傳機制採簡化模型：吃得夠就存活並可能產生子代，視力與速度有突變。</li>
+<li>左右區域只是依位置分成的兩個空間分組，不一定代表兩個獨立族群。</li>
+<li>污染會讓背景變深、食物變少、突變率上升，這是本模擬器的簡化假設，不代表現實中的污染必然產生這些效果。</li>
 <li>簡化模型：蟲是離散世代（每代全部換新），天敵是重疊世代；數值不對應任何真實物種；蟲不會主動逃跑，也不會選擇棲地。</li>
-<li>環境負載力是「沒有天敵時能養活的蟲數」；有天敵時，平衡數量通常只有 5～7 成。</li>
-<li>天敵數量過低時，外地天敵會偶爾遷入，避免天敵直接消失而中斷實驗。</li>
-<li>物種判定標準：體色分化 ≥ 0.8，且（有性生殖時）生殖隔離 ≥ 0.9。這是本模型的操作型定義。</li>
-<li>每次結果帶有隨機性。比較條件時，同一組設定請重複至少 3 次。</li></ul></section>
+<li>環境負載力是「沒有天敵時能養活的蟲數」；有天敵時，平衡數量通常只有 4～7 成。</li>
+<li>天敵起始數大於 0 且族群數量過低時，外地天敵會偶爾遷入，避免天敵直接消失而中斷實驗；起始天敵數為 0 則完全沒有天敵。「天敵族群更新與演化」關閉時，天敵數量固定，仍會捕食，但不再繁殖、死亡與演化。</li>
+<li>物種判定標準：左右體色差異 ≥ 0.8，且（有性生殖、屏障關閉時）跨區交配減少指數 ≥ 0.9。這是本模型的操作型定義，不是生物學上的物種證明。</li>
+<li>每次結果帶有隨機性。比較條件時，請設定固定隨機種子，並對每個條件至少換 3 個種子重複。</li></ul></section>
 </main>
 <div id="modal" hidden><div class="mbox"><div class="mh"><b id="mt"></b><button id="mclose">關閉</button></div><div class="chips" id="mchips"></div><canvas id="mc" width="1200" height="640"></canvas></div></div>
 <script>
@@ -90,10 +103,11 @@ const $=s=>document.querySelector(s),css=v=>getComputedStyle(document.documentEl
 const view={smooth:0,last:0,zero:false},off={};
 let running=false,speed=1,dtSim=.1,fine=false,zoomDef=null,frame=0,shownLen=0;
 const GROUPS=[
- ['氣候與棲地',true,[['bgL','左區背景深淺',0,100,1],['bgR','右區背景深淺',0,100,1],['T','基準溫度 (°C)',0,40,1],['warm','每代升溫 (°C)',-.3,.5,.05],['rain','降雨量（正常＝100）',20,200,5],['pol','環境污染',0,100,5],['hab','棲地面積 (%)',30,100,5]]],
- ['環境負載力、天敵與疾病',true,[['K','環境負載力（無天敵時能養活的蟲數）',100,1000,10],['@predOn','天敵族群變動與演化：開','天敵族群變動與演化：關'],['pred','起始天敵數（重新開始）',0,40,1],['palt','天敵替代食物',0,1,.05],['ps0','天敵起始視力（重新開始）',.5,2,.05],['pv0','天敵起始速度（重新開始）',.5,1.5,.05],['dis','疾病強度',0,100,5]]],
+ ['氣候與棲地',true,[['bgL','左區背景深淺',0,100,1],['bgR','右區背景深淺',0,100,1],['T','基準溫度 (°C)',0,40,1],['warm','每代升溫 (°C)',-.3,.5,.05],['rain','降雨量（正常＝100）',20,200,5],['pol','環境污染（本模擬的假設：背景變深、食物變少、突變率上升）',0,100,5],['hab','棲地面積 (%)',30,100,5]]],
+ ['環境負載力、天敵與疾病',true,[['K','環境負載力（無天敵時能養活的蟲數）',100,1000,10],['@predOn','天敵族群更新與演化：開','天敵族群更新與演化：關（天敵數量固定，仍會捕食，但不再繁殖、死亡與演化）'],['pred','起始天敵數（0＝完全沒有天敵；重新開始）',0,40,1],['palt','天敵替代食物',0,1,.05],['ps0','天敵起始視力（重新開始）',.5,2,.05],['pv0','天敵起始速度（重新開始）',.5,1.5,.05],['dis','疾病強度',0,100,5]]],
  ['隔離與遷徙',false,[['@wall','隔離屏障：開（中間有牆）','隔離屏障：關'],['mig','有屏障時的區域遷徙率 (%)',0,20,.5],['imm','外地遷入（隻／代）',0,20,1],['disp','後代擴散距離 (px)',10,200,5]]],
  ['遺傳與繁殖',false,[['@sexual','有性生殖（含基因重組）：開','無性生殖：開（點此改回有性）'],['mut','突變幅度 (%)',0,15,.5],['sexSel','性擇強度',0,5,.5],['f','生育力（每個存活者基本子代）',.8,2.5,.1]]],
+ ['人為天擇與隨機種子',false,[['!','人為天擇只針對體色，會真的提高或降低存活機率（在「各代死因」圖中以「人為天擇」顯示）。可以和天敵、環境同時作用，想單獨觀察請把天敵數設為 0。'],['#selMode','天擇模式',[['0','關閉'],['1','方向性（偏好某一端）'],['2','穩定性（偏好目標值附近）'],['3','分裂性（偏好兩端，不利目標值附近）']]],['selStr','天擇強度（%）',0,100,5],['selOpt','目標體色（方向性：有利的一端；穩定／分裂：中心值）',0,100,1],['=seed','固定隨機種子（0＝每次不同；1 以上＝可重複實驗，按「重新開始」生效）'],['!','固定種子時：只要設定、運算模式（流暢／精細）都相同、中途不改設定也不按事件，就會得到完全相同的結果。']]],
  ['起始特徵（重新開始生效）',false,[['n','起始數量',20,1000,10],['c','平均體色 (0淺–100深)',0,100,1],['cv','體色個體差異',0,30,1],['v','平均速度',.4,2,.1],['z','平均體型',.5,2,.1],['tv','速度與體型差異',0,.4,.05],['r0','起始抗病力',0,1,.05],['o0','起始鮮豔度',0,1,.05],['k0','起始擇偶挑剔度（體色相似）',0,10,.5]]]
 ];
 const TOG=[];
@@ -102,18 +116,21 @@ for(const [title,open,items] of GROUPS){
  const d=document.createElement('details');d.open=open;d.innerHTML=`<summary>${title}</summary><div class="grid" style="margin-top:8px"></div>`;
  const box=d.querySelector('.grid');
  for(const it of items){
-  if(it[0][0]==='@'){const k=it[0].slice(1),b=document.createElement('button');b.className='tg';b.id='t_'+k;b.onclick=()=>{P[k]=P[k]?0:1;syncUI();draw()};TOG.push([k,it[1],it[2]]);box.append(b)}
+  if(it[0]==='!'){const p=document.createElement('p');p.className='note';p.textContent=it[1];box.append(p)}
+  else if(it[0][0]==='#'){const k=it[0].slice(1),l=document.createElement('label');l.innerHTML=`${it[1]}<b id="o_${k}"></b><select class="f" id="i_${k}">${it[2].map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('')}</select>`;box.append(l);l.querySelector('select').onchange=e=>{P[k]=+e.target.value;$('#o_'+k).textContent='';draw()}}
+  else if(it[0][0]==='='){const k=it[0].slice(1),l=document.createElement('label');l.innerHTML=`${it[1]}<b id="o_${k}"></b><input type="number" id="i_${k}" min="0" max="999999" step="1" inputmode="numeric">`;box.append(l);l.querySelector('input').oninput=e=>{P[k]=Math.max(0,Math.floor(+e.target.value||0))}}
+  else if(it[0][0]==='@'){const k=it[0].slice(1),b=document.createElement('button');b.className='tg';b.id='t_'+k;b.onclick=()=>{P[k]=P[k]?0:1;syncUI();draw()};TOG.push([k,it[1],it[2]]);box.append(b)}
   else{const [k,name,min,max,st]=it,l=document.createElement('label');l.innerHTML=`${name}<b id="o_${k}"></b><input type="range" id="i_${k}" min="${min}" max="${max}" step="${st}">`;box.append(l);l.querySelector('input').oninput=e=>{P[k]=+e.target.value;$('#o_'+k).textContent=P[k];draw()}}
  }
  sbox.append(d);
 }
 function syncUI(){
- for(const k in DEF){const i=$('#i_'+k);if(i){i.value=P[k];$('#o_'+k).textContent=P[k]}}
+ for(const k in DEF){const i=$('#i_'+k);if(i){i.value=P[k];$('#o_'+k).textContent=(i.tagName==='SELECT'||i.type==='number')?'':P[k]}}
  for(const [k,on,offt] of TOG){const b=$('#t_'+k);b.textContent=P[k]?on:offt;b.setAttribute('aria-pressed',!!P[k])}
  $('#evlog').textContent=evlog.length?'事件記錄：'+evlog.map(e=>`第${e.gen}代 ${e.name}`).join('；'):'事件記錄：尚無';
 }
-const setP=o=>{Object.assign(P,DEF,o);syncUI()};
-for(const [name,o] of [['基準組',{}],['兩種棲地（異域分化）',{bgL:15,bgR:85,wall:1,mig:.5,k0:1,c:50,cv:14}],['無天敵對照',{predOn:0,pred:0}],['天敵數量固定',{predOn:0,pred:6}],['氣候暖化',{warm:.2}],['疾病流行',{dis:50}],['性擇競賽',{sexSel:3}],['食物短缺',{K:150,rain:60}],['無性生殖',{sexual:0}]]){
+const setP=o=>{const sd=P.seed;Object.assign(P,DEF,o);if(o.seed===undefined)P.seed=sd;syncUI()};
+for(const [name,o] of [['基準組',{}],['兩種棲地（異域分化）',{bgL:15,bgR:85,wall:1,mig:.5,k0:1,c:50,cv:14}],['無天敵對照（天敵數＝0）',{pred:0}],['天敵數量固定（不更新）',{predOn:0,pred:6}],['氣候暖化',{warm:.2}],['疾病流行',{dis:50}],['性擇競賽',{sexSel:3}],['食物短缺',{K:150,rain:60}],['無性生殖',{sexual:0}],['方向性天擇（偏深）',{selMode:1,selOpt:100,selStr:60,pred:0}],['穩定性天擇',{selMode:2,selOpt:50,selStr:60,pred:0,c:50,bgL:50,bgR:50}],['分裂性天擇',{selMode:3,selOpt:50,selStr:60,pred:0,c:50,bgL:50,bgR:50,cv:10}]]){
  const b=document.createElement('button');b.textContent=name;b.onclick=()=>{setP(o);restart()};$('#presets').append(b)
 }
 for(const k of Object.keys(EVN)){const b=document.createElement('button');b.textContent=EVN[k].replace(/（.*）/,'');b.title=EVN[k];b.onclick=()=>{evt(k);syncUI();draw();renderAll()};$('#events').append(b)}
@@ -134,20 +151,21 @@ function draw(){
  const h=hist[hist.length-1],alive=bugs.filter(b=>b.alive).length;
  const st=$('#stat').children;
  st[0].textContent=`第 ${gen} 代 · 蟲 ${alive}／${bugs.length}（左 ${h.nL}、右 ${h.nR}） · 天敵 ${preds.length} · 溫度 ${Tnow().toFixed(1)}°C（最適體型 ${zopt().toFixed(2)}）`;
- st[1].textContent=`上一代：被吃 ${h.pred}、餓死 ${h.starve}、溫度 ${h.heat}、疾病 ${h.sick}；天敵新生 ${h.pborn}、死亡 ${h.pdied}`;
+ st[1].textContent=`上一代：被吃 ${h.pred}、餓死 ${h.starve}、溫度 ${h.heat}、疾病 ${h.sick}${P.selMode?'、人為天擇 '+h.sel:''}；天敵新生 ${h.pborn}、死亡 ${h.pdied}；平均保護色差異 ${Number.isFinite(h.mm)?h.mm.toFixed(1):'–'}`;
  st[2].textContent='判定：'+verdict(h);
  $('#msg').textContent=dead?'蟲族群滅絕了。調整設定後按「重新開始」。':'';
  $('#play').textContent=running?'暫停':'開始';
 }
 function verdict(h){
  const Q=h.Q,RI=h.RI;
- if(!Number.isFinite(Q))return'兩區各需至少 3 隻才能計算分化';
- if(Q<.3)return'兩區仍是同一個族群（體色分化 '+Q.toFixed(2)+'）';
- if(Q<.8)return'兩區正在分化（體色分化 '+Q.toFixed(2)+'）';
- if(P.wall)return'被屏障隔開的兩區體色已明顯分化；拿掉屏障後若仍不混合，才算分成兩個物種';
- if(!P.sexual)return'體色已明顯分成兩群（無性生殖，以特徵差異判定）';
- if(Number.isFinite(RI)&&RI>=.9)return'已分成兩個幾乎不互相交配的族群：以本模型標準，等同兩個物種';
- return'體色已明顯不同，但兩邊仍會交配，尚未成為不同物種';
+ if(!Number.isFinite(Q))return'左右兩區各需至少 3 隻才能計算左右體色差異';
+ const q='左右體色差異 η²＝'+Q.toFixed(2);
+ if(Q<.3)return q+'：差異不大';
+ if(Q<.8)return q+'：左右區的體色已有差異';
+ if(P.wall)return q+'：差異很大，但屏障開啟時禁止跨區交配，不能當作已形成生殖隔離；請關閉屏障後再看跨區交配減少指數';
+ if(!P.sexual)return q+'：體色差異很大（無性生殖，沒有交配可以評估）';
+ if(Number.isFinite(RI)&&RI>=.9)return q+'、跨區交配減少指數 '+RI.toFixed(2)+'：符合本模型的操作型判準，但這仍不能直接證明已形成新物種';
+ return q+'：體色差異很大，但兩邊仍有交配，不符合分成不同物種的判準';
 }
 /* 圖表 */
 const CH=[
@@ -160,9 +178,11 @@ const CH=[
  {id:'hist',t:'體色分布（目前這一代）',type:'hist',lg:[['左區','--s1'],['右區','--s2']]},
  {id:'spd',t:'平均速度與體型',s:[{k:'v',l:'速度',c:'--s3'},{k:'z',l:'體型',c:'--s1'},{k:'zo',l:'最適體型',c:'--s2',d:1,ns:1}]},
  {id:'gene',t:'抗病力、鮮豔度、擇偶挑剔度',s:[{k:'r',l:'抗病力',c:'--s1'},{k:'o',l:'鮮豔度',c:'--s2'},{k:'k',l:'挑剔度（右軸）',c:'--s4',ax:1}]},
- {id:'div',t:'遺傳多樣性（體色標準差）',s:[{k:'sdc',l:'標準差',c:'--s3'}]},
- {id:'spec',t:'分化程度',s:[{k:'Q',l:'體色分化',c:'--s1'},{k:'RI',l:'生殖隔離',c:'--s2'}],fixed:[0,1]},
- {id:'die',t:'各代死因（隻）',s:[{k:'pred',l:'被吃',c:'--warn'},{k:'starve',l:'餓死',c:'--s2'},{k:'heat',l:'溫度',c:'--s3'},{k:'sick',l:'疾病',c:'--s4'}],zero:true}
+ {id:'div',t:'體色表現型變異（體色標準差）',s:[{k:'sdc',l:'體色標準差',c:'--s3'}]},
+ {id:'gv',t:'基因層次變異（體色的基因座）',s:[{k:'gA',l:'等位基因效應值標準差（各基因座平均）',c:'--s1'},{k:'gW',l:'個體內兩份等位基因差（平均）',c:'--s2'}],zero:true},
+ {id:'mm',t:'平均保護色差異（體色與所在背景）',s:[{k:'mm',l:'平均差異（越低越像背景）',c:'--warn'}],zero:true},
+ {id:'spec',t:'左右區域體色差異與跨區交配減少指數',s:[{k:'Q',l:'左右區域體色差異 η²',c:'--s1'},{k:'RI',l:'跨區交配減少指數',c:'--s2'}],fixed:[0,1]},
+ {id:'die',t:'各代死因（隻）',s:[{k:'pred',l:'被吃',c:'--warn'},{k:'starve',l:'餓死',c:'--s2'},{k:'heat',l:'溫度',c:'--s3'},{k:'sick',l:'疾病',c:'--s4'},{k:'sel',l:'人為天擇',c:'--mut'}],zero:true}
 ];
 const fmt=v=>!Number.isFinite(v)?'–':String(Number(Math.abs(v)>=100?v.toFixed(0):v.toPrecision(3)));
 function smooth(a,w){if(w<2)return a;const o=[];for(let i=0;i<a.length;i++){let s=0,c=0;for(let j=Math.max(0,i-w+1);j<=i;j++)if(Number.isFinite(a[j])){s+=a[j];c++}o.push(c?s/c:NaN)}return o}
@@ -301,7 +321,7 @@ let last=performance.now(),acc=0;
 function loop(now){
  requestAnimationFrame(loop);const fd=Math.min(.05,(now-last)/1000);last=now;frame++;
  if(running){
-  acc+=fd*speed;const t0=performance.now(),dt=speed<=1?Math.min(dtSim,.05):dtSim;
+  acc+=fd*speed;const t0=performance.now(),dt=P.seed>0?dtSim:(speed<=1?Math.min(dtSim,.05):dtSim);
   while(acc>=dt){step(dt);acc-=dt;if(performance.now()-t0>22){acc=0;break}}
   draw();
   if(shownLen!==hist.length){shownLen=hist.length;renderAll();syncUI()}
