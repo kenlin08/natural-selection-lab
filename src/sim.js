@@ -1,15 +1,15 @@
 /* ===== 核心：不含畫面，網頁與電腦實驗共用 ===== */
-const W=1200,H=700,MIDX=600,GEN=10,CELL=50,COLS=24,ROWS=14,CLW=100,PCOST=2,FK=1.45;
+const W=1200,H=700,MIDX=600,GEN=10,CELL=50,COLS=24,ROWS=14,CLW=100,PCOST=2,FK=1.45,PR=220;
 let rng=Math.random;
 function setSeed(s){let a=s>>>0;rng=function(){a=(a+0x6D2B79F5)|0;let q=Math.imul(a^(a>>>15),1|a);q=(q+Math.imul(q^(q>>>7),61|q))^q;return((q^(q>>>14))>>>0)/4294967296}}
 const cl=(x,a,b)=>x<a?a:x>b?b:x,rnd=(a,b)=>a+rng()*(b-a);
 const gauss=()=>Math.sqrt(-2*Math.log(1-rng()))*Math.cos(6.2832*rng());
-const DEF={bgL:25,bgR:25,T:20,warm:0,rain:100,pol:0,hab:100,K:300,predOn:1,pred:5,palt:.4,ps0:1,pv0:1,dis:0,wall:0,mig:1,imm:0,disp:50,sexual:1,mut:4,sexSel:0,n:300,c:60,cv:18,v:1,z:1,tv:.15,f:1.4,r0:.2,o0:.3,k0:0,selMode:0,selStr:50,selOpt:50,seed:0};
+const DEF={bgL:25,bgR:25,T:20,warm:0,rain:100,pol:0,hab:100,K:300,predOn:1,pred:5,palt:.4,ps0:1,pv0:1,dis:0,wall:0,mig:1,imm:0,disp:50,sexual:1,mut:4,sexSel:0,n:300,c:50,cv:18,v:1,z:1,tv:.15,f:1.4,r0:.2,o0:.3,k0:0,selMode:0,selStr:50,selOpt:50,seed:0};
 const P={...DEF};
 /* 遺傳：每個性狀由 L 個基因座控制，二倍體（共 2L 個等位基因），表現型＝等位基因效應相加 */
 const L=6,NT=5,TK=['c','v','z','r','o'],LIM=[[0,100],[.3,2.5],[.4,2.5],[0,1],[0,1]],MS=[5,.045,.045,.025,.025];
 const tMean=t=>[P.c,P.v,P.z,P.r0,P.o0][t],tSd=t=>[P.cv,P.tv,P.tv,.08,.08][t],locSd=t=>tSd(t)/Math.sqrt(2*L);
-let bugs=[],foods=[],grid=[],preds=[],gen=1,tm=0,hist=[],dead=false,epi=false,evlog=[],hooks={},lastRI=NaN,lastSel=null;
+let lastVis=NaN,visS=0,visN=0,bugs=[],foods=[],grid=[],preds=[],gen=1,tm=0,hist=[],dead=false,epi=false,evlog=[],hooks={},lastRI=NaN,lastSel=null,snaps=[],extinct=null,predExt=[],pRound=null;
 const cnt={pred:0,starve:0,heat:0,sick:0,sel:0,pborn:0,pdied:0};
 const Tnow=()=>P.T+P.warm*(gen-1);
 const zopt=()=>cl(1+(20-Tnow())*.04,.4,2.2);
@@ -42,11 +42,12 @@ function geneVar(){let n=bugs.length;if(n<2)return{gA:NaN,gW:NaN};let sA=0,sW=0;
  for(let j=0;j<L;j++){let s1=0,s2=0;for(const b of bugs){const a=b.g[2*j],c=b.g[2*j+1];s1+=a+c;s2+=a*a+c*c;sW+=Math.abs(a-c)}const m=s1/(2*n);sA+=Math.sqrt(Math.max(0,s2/(2*n)-m*m))}
  return{gA:sA/L,gW:sW/(n*L)}}
 function pick(arr,ws,tot){let r=rng()*tot;for(let i=0;i<arr.length;i++){r-=ws[i];if(r<=0)return arr[i]}return arr[arr.length-1]}
-function newPred(){const BD=bounds();return{x:rnd(BD.x0,BD.x1),y:rnd(BD.y0,BD.y1),a:rnd(0,6.28),cd:1,kills:0,s:P.ps0,sp:P.pv0}}
+function newPred(){const BD=bounds(),x=rnd(BD.x0,BD.x1),y=rnd(BD.y0,BD.y1);return{x,y,hx:x,hy:y,a:rnd(0,6.28),cd:1,kills:0,s:P.ps0,sp:P.pv0}}
 function record(){
  const L=[],R=[];for(const b of bugs)(sideOf(b)?R:L).push(b);
  let mm=0;for(const b of bugs)mm+=Math.abs(b.c-bgAt(b.x));mm=bugs.length?mm/bugs.length:NaN;const gv=geneVar();
- hist.push({gen,mm,gA:gv.gA,gW:gv.gW,sel:cnt.sel,n:bugs.length,nL:L.length,nR:R.length,c:mean(bugs,'c'),cL:mean(L,'c'),cR:mean(R,'c'),bgL:bgEff(0),bgR:bgEff(1),v:mean(bugs,'v'),z:mean(bugs,'z'),zo:zopt(),r:mean(bugs,'r'),o:mean(bugs,'o'),k:mean(bugs,'k'),sdc:sdev(bugs,'c'),Q:eta2(L,R,'c'),RI:lastRI,pred:cnt.pred,starve:cnt.starve,heat:cnt.heat,sick:cnt.sick,T:Tnow(),np:preds.length,ps:mean(preds,'s'),psp:mean(preds,'sp'),pborn:cnt.pborn,pdied:cnt.pdied})
+ snaps.push({x:Float32Array.from(bugs,b=>b.x),c:Float32Array.from(bugs,b=>b.c)});if(snaps.length>3000)snaps[snaps.length-3001]=null;
+ hist.push({gen,wall:P.wall?1:0,mm,gA:gv.gA,gW:gv.gW,sel:cnt.sel,n:bugs.length,nL:L.length,nR:R.length,c:mean(bugs,'c'),cL:mean(L,'c'),cR:mean(R,'c'),bgL:bgEff(0),bgR:bgEff(1),v:mean(bugs,'v'),z:mean(bugs,'z'),zo:zopt(),r:mean(bugs,'r'),o:mean(bugs,'o'),k:mean(bugs,'k'),sdc:sdev(bugs,'c'),Q:eta2(L,R,'c'),RI:lastRI,pred:cnt.pred,starve:cnt.starve,heat:cnt.heat,sick:cnt.sick,T:Tnow(),np:preds.length,ps:mean(preds,'s'),psp:mean(preds,'sp'),pborn:cnt.pborn,pdied:cnt.pdied})
 }
 function newGen(){
  tm=0;const BD=bounds();foods=[];grid=Array.from({length:COLS*ROWS},()=>[]);
@@ -60,7 +61,7 @@ function setup(){
  for(let i=0;i<P.n;i++)bugs.push(founder(rnd(BD.x0,BD.x1),rnd(BD.y0,BD.y1)));
  preds=[];
  for(let i=0;i<P.pred;i++){const p=newPred();if(P.predOn){p.s=cl(P.ps0+gauss()*.08,.4,2.5);p.sp=cl(P.pv0+gauss()*.08,.5,1.8)}preds.push(p)}
- hist=[];evlog=[];gen=1;dead=false;epi=false;lastRI=NaN;newGen();record();
+ hist=[];snaps=[];evlog=[];predExt=[];extinct=null;pRound=null;lastVis=NaN;visS=visN=0;gen=1;dead=false;epi=false;lastRI=NaN;newGen();record();
 }
 function mv(o,sp,dt,x0,x1,y0,y1){
  o.x+=Math.cos(o.a)*sp*dt;o.y+=Math.sin(o.a)*sp*dt;
@@ -94,12 +95,15 @@ function step(dt){
   if(p.cd<=0)for(const b of bugs){
    if(!b.alive)continue;
    const dx=b.x-p.x,dy=b.y-p.y;if(Math.abs(dx)>200||Math.abs(dy)>200)continue;
+   if((b.x-p.hx)**2+(b.y-p.hy)**2>PR*PR)continue; /* 天敵只捕食自己活動範圍內的蟲 */
    const q=Math.hypot(dx,dy);
    const orn=(P.sexual&&b.sex===1)?1+.8*b.o:1;
    const seen=110*(.06+.94*cl((Math.abs(b.c-bgAt(b.x))+30*(p.s-1))/50,0,1))*(.5+.5*b.z)*orn;
+   visS+=seen/110;visN++;
    if(q<seen){const sc=seen-q;if(sc>bestSc){bestSc=sc;tg=b}}
   }
-  if(tg)p.a=Math.atan2(tg.y-p.y,tg.x-p.x);else p.a+=gauss()*.15;
+  if(tg)p.a=Math.atan2(tg.y-p.y,tg.x-p.x);
+  else{p.a+=gauss()*.15;const hx=cl(p.hx,BD.x0,BD.x1),hy=cl(p.hy,BD.y0,BD.y1);if(Math.hypot(hx-p.x,hy-p.y)>PR*.6)p.a=Math.atan2(hy-p.y,hx-p.x)+gauss()*.3}
   mv(p,(tg?62:40)*p.sp,dt,BD.x0,BD.x1,BD.y0,BD.y1);
   /* 移動後以新位置重新計算與獵物的距離再判定捕食 */
   if(tg&&Math.hypot(tg.x-p.x,tg.y-p.y)<8){
@@ -110,16 +114,28 @@ function step(dt){
 }
 function predRound(){
  if(!P.predOn)return;
- const pm=P.mut/100*1.5,next=[];
- for(const p of preds){
+ const pm=P.mut/100*1.5,next=[],n0=preds.length;let kills=0,need=0;
+ let left=preds.length;
+ for(const p of preds){left--;kills+=p.kills;need+=PCOST*(.5+.5*p.s)*(.5+.5*p.sp*p.sp)*(1-P.palt);
   const cost=PCOST*(.5+.5*p.s)*(.5+.5*p.sp*p.sp),gain=p.kills+P.palt*cost;
   if(rng()<cl(gain/cost,0,1)){
    p.kills=0;next.push(p);
    const E=Math.max(0,gain-cost)*.15;let nk=Math.floor(E)+(rng()<E%1?1:0);
-   while(nk-->0&&next.length<60){cnt.pborn++;next.push({x:p.x+gauss()*30,y:p.y+gauss()*30,a:rnd(0,6.28),cd:1,kills:0,s:cl(p.s+gauss()*pm,.4,2.5),sp:cl(p.sp+gauss()*pm,.5,1.8)})}
+   while(nk-->0&&next.length+left<60){cnt.pborn++;const BD=bounds(),x=cl(p.hx+gauss()*60,BD.x0,BD.x1),y=cl(p.hy+gauss()*60,BD.y0,BD.y1);next.push({x,y,hx:x,hy:y,a:rnd(0,6.28),cd:1,kills:0,s:cl(p.s+gauss()*pm,.4,2.5),sp:cl(p.sp+gauss()*pm,.5,1.8)})}
   }else cnt.pdied++;
  }
- if(P.pred>0&&next.length<2&&rng()<.3){const p=newPred();next.push(p);cnt.pborn++}
+ pRound={n0,kills,need,prey:bugs.length,vis:lastVis};
+ if(n0>0&&next.length===0){
+  const r=pRound,per=r.kills/n0,want=r.need/n0;
+  let why;
+  if(r.prey<P.K*.25)why=`獵物太少：這一代只有 ${r.prey} 隻蟲，天敵找不到足夠的食物`;
+  else if(r.vis<.35)why=`蟲的保護色很好：蟲平均只在 ${(r.vis*110).toFixed(0)} px 內才會被看見，天敵很難發現`;
+  else why='天敵抓到的蟲不夠，養不活自己';
+  predExt.push({gen,n0,per,want,why});
+  evlog.push({gen,name:'天敵滅絕',auto:1});
+ }
+ const wasZero=next.length===0;
+ if(P.pred>0&&next.length<2&&rng()<.3){const p=newPred();next.push(p);cnt.pborn++;if(wasZero)evlog.push({gen,name:'外地天敵遷入',auto:1})}
  preds=next;
 }
 /* 人為天擇（針對體色 c）：傳回存活機率。0=關閉；1=方向性（離目標端越遠越不利）；2=穩定性（接近目標值最有利）；3=分裂性（接近目標值最不利，兩端有利） */
@@ -129,15 +145,16 @@ function selFit(c){const S=P.selStr/100,d=c-P.selOpt;
  if(P.selMode===3)return 1-S*Math.exp(-d*d/(2*20*20));
  return 1}
 function breed(){
- const zo=zopt(),n0=bugs.length,surv=[];
+ lastVis=visN?visS/visN:NaN;visS=visN=0;
+ const zo=zopt(),n0=bugs.length,surv=[],nFood=foods.length,dc={pred:cnt.pred,starve:0,heat:0,sick:0,sel:0};
  for(const b of bugs){
   if(!b.alive)continue;
   const need=(.4+.6*b.z*b.v*b.v)*(1+.3*b.r);
-  if(rng()>=b.eat/need){cnt.starve++;continue}
-  if(rng()<Math.min(.85,1.2*Math.max(0,Math.abs(b.z-zo)-.15))){cnt.heat++;continue}
+  if(rng()>=b.eat/need){cnt.starve++;dc.starve++;continue}
+  if(rng()<Math.min(.85,1.2*Math.max(0,Math.abs(b.z-zo)-.15))){cnt.heat++;dc.heat++;continue}
   const dp=Math.min(.9,(P.dis/100)*(1-b.r)*(.5+.5*n0/P.K)+(epi?.5*(1-b.r):0));
-  if(rng()<dp){cnt.sick++;continue}
-  if(P.selMode&&rng()>=selFit(b.c)){cnt.sel++;continue}
+  if(rng()<dp){cnt.sick++;dc.sick++;continue}
+  if(P.selMode&&rng()>=selFit(b.c)){cnt.sel++;dc.sel++;continue}
   b.w=1+Math.min(2,Math.max(0,b.eat-need)*.4);
   surv.push(b);
  }
@@ -190,11 +207,38 @@ function breed(){
  lastRI=(P.sexual&&!P.wall&&kids.length>=10&&E>.04)?cl(1-(cross/kids.length)/E,0,1):NaN;
  if(P.wall&&P.mig>0)for(const kd of kids)if(rng()<P.mig/100){kd.x=kd.x<MIDX?rnd(MIDX+5,BD.x1):rnd(BD.x0,MIDX-5);kd.hx=kd.x;kd.hy=kd.y}
  for(let i=0;i<P.imm;i++)kids.push(founder(rnd(BD.x0,BD.x1),rnd(BD.y0,BD.y1)));
+ const nFm=surv.filter(b=>b.sex===0).length,nMl=surv.length-nFm;
+ if(kids.length===0)extinct=extReport({gen,n0,surv:surv.length,nFm,nMl,N,dc,nFood,np:preds.length,T:Tnow(),zo});
  predRound();
  bugs=kids;gen++;dead=bugs.length===0;
+ if(dead)evlog.push({gen:gen-1,name:'蟲族群滅絕',auto:1});
  record();
  if(hooks.gen)hooks.gen(gen);
  newGen();
+}
+/* 蟲族群滅絕報告：最後一代發生了什麼，以及最近幾代的趨勢 */
+function extReport(r){
+ const CN={pred:'被天敵吃掉',starve:'餓死',heat:'溫度不適',sick:'疾病',sel:'人為天擇'};
+ const ds=Object.entries(r.dc).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]);
+ let direct;
+ if(r.surv===0)direct=`第 ${r.gen} 代的 ${r.n0} 隻蟲全部在繁殖前死亡`;
+ else if(P.sexual&&(r.nFm===0||r.nMl===0))direct=`第 ${r.gen} 代只剩 ${r.surv} 隻存活，而且全是${r.nFm?'雌':'雄'}性，找不到配偶，無法繁殖`;
+ else if(P.sexual&&P.wall)direct=`第 ${r.gen} 代剩 ${r.surv} 隻存活，但屏障兩側都找不到同側的異性配偶，無法繁殖`;
+ else direct=`第 ${r.gen} 代剩 ${r.surv} 隻存活，但營養太差，生不出後代`;
+ const recent=hist.slice(-6),trend=recent.map(h=>h.n);
+ const sum={pred:0,starve:0,heat:0,sick:0,sel:0};for(const h of recent)for(const k in sum)sum[k]+=h[k]||0;for(const k in sum)sum[k]+=r.dc[k];
+ const tot=Object.values(sum).reduce((a,b)=>a+b,0),main=Object.entries(sum).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]);
+ const ctx=[];
+ const peak=Math.max(r.n0,...trend);
+ if(r.nFood<peak*.8)ctx.push(`食物不夠：每代只有 ${r.nFood} 份食物，最近幾代族群最多曾有 ${peak} 隻（降雨、污染、棲地面積、環境負載力都會影響食物量）`);
+ if(Math.abs(Tnow()-20)>=6||P.warm)ctx.push(`氣溫 ${Tnow().toFixed(1)}°C，最適體型變成 ${r.zo.toFixed(2)}，體型跟不上就會因溫度死亡`);
+ if(r.np>=10)ctx.push(`天敵很多（${r.np} 隻）`);
+ if(P.dis>0)ctx.push(`疾病強度 ${P.dis}`);
+ if(P.pol>0)ctx.push(`污染 ${P.pol}：背景變深、食物變少、突變率上升（本模擬的假設）`);
+ if(P.hab<100)ctx.push(`棲地只剩 ${P.hab}%`);
+ const evs=evlog.filter(e=>!e.auto&&e.gen>=r.gen-5).map(e=>`第${e.gen}代${e.name}`);if(evs.length)ctx.push('最近發生的事件：'+evs.join('、'));
+ return{gen:r.gen,direct,last:ds.map(([k,v])=>`${CN[k]} ${v}`).join('、')||'無',
+  main:main.slice(0,3).map(([k,v])=>`${CN[k]}（${Math.round(v/tot*100)}%）`).join('、')||'無',trend,ctx};
 }
 const EVN={bottleneck:'瓶頸事件（約90%死亡）',epidemic:'疾病爆發',predator:'天敵入侵（+4隻）',pollution:'污染爆發（+60）',flip:'背景反轉',heat:'氣溫驟升（+8°C）'};
 function evt(name){

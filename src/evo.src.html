@@ -42,15 +42,24 @@ input[type=range]{width:100%;height:32px;accent-color:var(--acc)}
 #modal[hidden]{display:none}
 .mbox{background:var(--card);border-radius:10px;padding:12px;width:min(1200px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:8px}
 .mh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#ext{border:2px solid var(--warn);border-radius:8px;padding:10px 12px;margin-top:8px;font-size:14px;line-height:1.7}
+#ext[hidden]{display:none}#ext h3{margin:0 0 4px;font-size:15px;color:var(--warn)}#ext h3+p,#ext p{color:var(--fg);margin:2px 0}#ext ul{margin:2px 0 6px}
+#ext .pe{margin-top:8px;padding-top:6px;border-top:1px solid var(--line)}
+#mc{touch-action:none}
+.zbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.zbar input{flex:1;min-width:200px;height:36px;accent-color:var(--acc)}.zbar span{font-weight:700;font-variant-numeric:tabular-nums;min-width:9em}
+#minfo{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:4px 18px;font-size:15px;font-variant-numeric:tabular-nums}
+#minfo .r{display:flex;align-items:center;gap:8px}#minfo .r i{width:12px;height:12px;border-radius:3px;flex:none}#minfo .r b{margin-left:auto}#minfo small{color:var(--mut);min-width:4.5em;text-align:right}
+#minfo .hd{grid-column:1/-1;font-weight:700}#minfo .ev{grid-column:1/-1;color:var(--warn)}#minfo .nt{grid-column:1/-1;color:var(--mut);font-size:13px}
 textarea{width:100%;box-sizing:border-box;height:90px;background:var(--bg);color:var(--fg);border:1px solid var(--line)}
 ul{margin:4px 0 0;padding-left:20px;color:var(--mut);font-size:14px}
 </style>
 <main>
-<header><h1>天擇實驗室 <small style="font-size:14px;color:var(--mut)">V2.0</small></h1><p>蟲覓食、躲天敵、繁殖；天敵也會挨餓、繁殖並演化。蟲只在出生地附近活動，後代遺傳親代特徵並帶有突變。</p></header>
+<header><h1>天擇實驗室 <small style="font-size:14px;color:var(--mut)">V2.0</small></h1><p>蟲覓食、躲天敵、繁殖；天敵也會挨餓、繁殖並演化。蟲和天敵都只在出生地附近活動，後代遺傳親代特徵並帶有突變。</p></header>
 <section>
 <div id="stat" aria-live="polite"><div></div><div></div><div></div></div>
 <div id="fieldwrap"><canvas id="field" width="1200" height="700" aria-label="模擬場地"></canvas><button id="fs">放大場地</button></div>
 <div id="msg"></div>
+<div id="ext" hidden></div>
 <div class="row"><button class="p" id="play">開始</button>
 <button class="sp" data-s="1" aria-pressed="true">1倍</button><button class="sp" data-s="5" aria-pressed="false">5倍</button><button class="sp" data-s="25" aria-pressed="false">25倍</button><button class="sp" data-s="100" aria-pressed="false">100倍</button>
 <button class="tg" id="qual" aria-pressed="false">運算：流暢</button>
@@ -65,7 +74,7 @@ ul{margin:4px 0 0;padding-left:20px;color:var(--mut);font-size:14px}
 <div class="row"><label>平滑 <select id="v_smooth"><option value="0">無</option><option value="3">3 代平均</option><option value="5">5 代平均</option><option value="10">10 代平均</option></select></label>
 <label>範圍 <select id="v_last"><option value="0">全部</option><option value="100">最近 100 代</option><option value="50">最近 50 代</option><option value="20">最近 20 代</option></select></label>
 <button class="tg" id="v_zero" aria-pressed="false">縱軸：自動縮放</button></div>
-<p>點「放大」可全螢幕檢視；碰一下圖上任何位置會顯示該代數值；點上方色塊可隱藏或顯示某條線。</p>
+<p>點「放大」可全螢幕檢視：在放大的圖上用手指左右拖動，或拖動下方滑桿，就能查看過去任何一代的數值。碰一下小圖會顯示該代數值；點上方色塊可隱藏或顯示某條線。</p>
 <div id="charts" style="margin-top:10px"></div></section>
 <section><h2>怎麼看這些圖</h2><ul>
 <li><b>蟲與天敵數量</b>：蟲多 → 天敵吃得好、增加 → 蟲減少 → 天敵挨餓減少，如此循環。數量收斂，可能代表趨向動態平衡；有規律的起伏，代表族群震盪。</li>
@@ -76,7 +85,8 @@ ul{margin:4px 0 0;padding-left:20px;color:var(--mut);font-size:14px}
 <li><b>天敵特徵</b>：視力上升，代表天敵演化出看穿保護色的能力，蟲與天敵形成演化軍備競賽。</li>
 <li><b>體色表現型變異</b>：蟲的體色標準差，是外表（表現型）的差異，不能直接代表基因的多樣性。</li>
 <li><b>基因層次變異</b>：用個體基因計算。「等位基因效應值標準差」是每個基因座上所有等位基因效應值的離散程度；「個體內兩份等位基因差」是同一隻蟲在同一基因座兩份等位基因效應值的平均差距。基因效應是連續數值，不是 A／a，所以這兩個不是傳統的等位基因頻率或雜合度。</li>
-<li><b>體色 vs 位置</b>：左右背景不同時，體色隨位置漸變（cline）；兩區混合得越多，曲線越平。</li>
+<li><b>體色 vs 位置</b>：每一代開始時記錄所有個體。每個點是一隻蟲（左右＝位置、上下＝體色），藍線是每一段位置的平均體色，紅虛線是背景。藍線貼著紅虛線，代表各地都有保護色；左右背景不同時，體色會隨位置漸變（cline）。灰底表示那一段幾乎沒有蟲。放大後可以拖動滑桿看過去各代。</li>
+<li><b>滅絕原因</b>：蟲族群或天敵滅絕時，場地下方會出現紅框說明：直接原因、最後一代與最近幾代的死因、族群數量變化，以及當時的環境背景。</li>
 <li><b>左右區域體色差異</b>：η²＝組間平方和 ÷（組間＋組內平方和），依兩側個體數加權，表示左右體色差異占總變異的比例。</li>
 <li><b>跨區交配減少指數</b>：實際跨區交配比預期（隨機交配）少多少。它反映模型中的交配行為，不能直接證明已形成生殖隔離或新物種。屏障開啟時禁止跨區交配，此指數沒有意義（圖上不顯示）；請關閉屏障後再評估。注意：蟲只會和附近的蟲交配，所以就算完全沒有擇偶偏好，這個指數也常在 0.7～0.85；要判斷是不是「偏好」造成的，請和擇偶挑剔度＝0 的對照組比較。</li>
 <li><b>三種天擇模式</b>：方向性＝離目標端越遠存活率越低；穩定性＝越接近目標值越有利；分裂性＝越接近目標值越不利，兩端有利。都會真正改變蟲的存活機率。</li>
@@ -86,16 +96,16 @@ ul{margin:4px 0 0;padding-left:20px;color:var(--mut);font-size:14px}
 <li><b>遺傳</b>：體色、速度、體型、抗病力、鮮豔度各由 6 個基因座控制，每個基因座有兩個等位基因，表現型是所有等位基因效應相加。有性生殖時，子代在每個基因座各從父母隨機取一個等位基因；無性生殖則複製親代後突變。突變會隨機改變某個等位基因的效應。</li>
 <li>基因座目前採獨立分配，沒有模擬基因連鎖。</li>
 <li>配偶選擇性狀（擇偶挑剔度）採簡化遺傳方式：取父母平均再加一點隨機變動。</li>
-<li>天敵的繁殖及遺傳機制採簡化模型：吃得夠就存活並可能產生子代，視力與速度有突變。</li>
+<li>天敵的繁殖及遺傳機制採簡化模型：吃得夠就存活並可能產生子代，視力與速度有突變。天敵只在自己出生地附近（半徑約 220 px）活動與捕食，子代出生在親代附近。</li>
 <li>左右區域只是依位置分成的兩個空間分組，不一定代表兩個獨立族群。</li>
 <li>污染會讓背景變深、食物變少、突變率上升，這是本模擬器的簡化假設，不代表現實中的污染必然產生這些效果。</li>
 <li>簡化模型：蟲是離散世代（每代全部換新），天敵是重疊世代；數值不對應任何真實物種；蟲不會主動逃跑，也不會選擇棲地。</li>
-<li>環境負載力是「沒有天敵時能養活的蟲數」；有天敵時，平衡數量通常只有 4～7 成。</li>
+<li>環境負載力是「沒有天敵時能養活的蟲數」；有天敵時，平衡數量通常只有 5～7 成。</li>
 <li>天敵起始數大於 0 且族群數量過低時，外地天敵會偶爾遷入，避免天敵直接消失而中斷實驗；起始天敵數為 0 則完全沒有天敵。「天敵族群更新與演化」關閉時，天敵數量固定，仍會捕食，但不再繁殖、死亡與演化。</li>
 <li>物種判定標準：左右體色差異 ≥ 0.8，且（有性生殖、屏障關閉時）跨區交配減少指數 ≥ 0.9。這是本模型的操作型定義，不是生物學上的物種證明。</li>
 <li>每次結果帶有隨機性。比較條件時，請設定固定隨機種子，並對每個條件至少換 3 個種子重複。</li></ul></section>
 </main>
-<div id="modal" hidden><div class="mbox"><div class="mh"><b id="mt"></b><button id="mclose">關閉</button></div><div class="chips" id="mchips"></div><canvas id="mc" width="1200" height="640"></canvas></div></div>
+<div id="modal" hidden><div class="mbox"><div class="mh"><b id="mt"></b><button id="mclose">關閉</button></div><div class="chips" id="mchips"></div><canvas id="mc" width="1200" height="640"></canvas><div class="zbar"><button id="mprev" aria-label="前一代">◀</button><input type="range" id="mgen" min="0" max="0" step="1" aria-label="選擇世代"><button id="mnext" aria-label="下一代">▶</button><span id="mgl"></span><button id="mlatest">回到最新</button></div><div id="minfo"></div></div></div>
 <script>
 /*@CORE@*/
 /* ===== 畫面 ===== */
@@ -153,7 +163,12 @@ function draw(){
  st[0].textContent=`第 ${gen} 代 · 蟲 ${alive}／${bugs.length}（左 ${h.nL}、右 ${h.nR}） · 天敵 ${preds.length} · 溫度 ${Tnow().toFixed(1)}°C（最適體型 ${zopt().toFixed(2)}）`;
  st[1].textContent=`上一代：被吃 ${h.pred}、餓死 ${h.starve}、溫度 ${h.heat}、疾病 ${h.sick}${P.selMode?'、人為天擇 '+h.sel:''}；天敵新生 ${h.pborn}、死亡 ${h.pdied}；平均保護色差異 ${Number.isFinite(h.mm)?h.mm.toFixed(1):'–'}`;
  st[2].textContent='判定：'+verdict(h);
- $('#msg').textContent=dead?'蟲族群滅絕了。調整設定後按「重新開始」。':'';
+ $('#msg').textContent=dead?'蟲族群滅絕了。下方是滅絕原因；調整設定後按「重新開始」。':'';
+ const ex=$('#ext'),key=(extinct?extinct.gen:0)+'|'+predExt.length;
+ if(ex._k!==key){ex._k=key;let html='';
+  if(extinct){const e=extinct;html+=`<h3>蟲族群滅絕（第 ${e.gen} 代）</h3><p><b>直接原因：</b>${e.direct}</p><p><b>最後一代的死因：</b>${e.last}</p><p><b>最近幾代的主要死因：</b>${e.main}</p><p><b>族群數量變化：</b>${e.trend.join(' → ')} → 0</p>`+(e.ctx.length?`<p><b>可能的背景因素：</b></p><ul>${e.ctx.map(t=>`<li>${t}</li>`).join('')}</ul>`:'')}
+  if(predExt.length){const L=predExt.slice(-3);html+=`<div class="${extinct?'pe':''}"><h3>天敵滅絕記錄（共 ${predExt.length} 次）</h3><ul>${L.map(e=>`<li>第 ${e.gen} 代：${e.n0} 隻天敵平均每隻只抓到 ${e.per.toFixed(1)} 隻蟲（大約要 ${e.want.toFixed(1)} 隻才能確定活下來）。${e.why}。</li>`).join('')}</ul>`+(P.pred>0?'<p>天敵起始數大於 0 時，之後可能會有外地天敵遷入（圖表上的紅色三角形標記）。</p>':'')+'</div>'}
+  ex.innerHTML=html;ex.hidden=!html}
  $('#play').textContent=running?'暫停':'開始';
 }
 function verdict(h){
@@ -174,8 +189,8 @@ const CH=[
  {id:'phase',t:'平衡圖：蟲數 vs 天敵數',type:'phase',lg:[['軌跡（越新越深）','--s3'],['近期平均','--warn']]},
  {id:'ptr',t:'天敵特徵（視力、速度）',s:[{k:'ps',l:'視力',c:'--s3'},{k:'psp',l:'速度',c:'--s4'}]},
  {id:'col',t:'平均體色（虛線＝背景）',s:[{k:'c',l:'全部',c:'--s3'},{k:'cL',l:'左區',c:'--s1'},{k:'cR',l:'右區',c:'--s2'},{k:'bgL',l:'左背景',c:'--s1',d:1,ns:1},{k:'bgR',l:'右背景',c:'--s2',d:1,ns:1}]},
- {id:'cline',t:'體色 vs 位置（目前這一代）',type:'cline',lg:[['各位置平均體色','--s3'],['背景（虛線）','--mut']]},
- {id:'hist',t:'體色分布（目前這一代）',type:'hist',lg:[['左區','--s1'],['右區','--s2']]},
+ {id:'cline',t:'體色 vs 位置（每代開始時）',type:'cline',lg:[['每隻蟲（點的深淺＝體色）','--mut'],['各區段平均體色','--s3'],['背景體色（虛線）','--warn'],['灰底＝這一段幾乎沒有蟲','--line']]},
+ {id:'hist',t:'體色分布（每代開始時）',type:'hist',lg:[['左區','--s1'],['右區','--s2']]},
  {id:'spd',t:'平均速度與體型',s:[{k:'v',l:'速度',c:'--s3'},{k:'z',l:'體型',c:'--s1'},{k:'zo',l:'最適體型',c:'--s2',d:1,ns:1}]},
  {id:'gene',t:'抗病力、鮮豔度、擇偶挑剔度',s:[{k:'r',l:'抗病力',c:'--s1'},{k:'o',l:'鮮豔度',c:'--s2'},{k:'k',l:'挑剔度（右軸）',c:'--s4',ax:1}]},
  {id:'div',t:'體色表現型變異（體色標準差）',s:[{k:'sdc',l:'體色標準差',c:'--s3'}]},
@@ -219,7 +234,8 @@ function drawTS(cv,def,hv){
  cv._m={L,pw,len,i0};cv._pts=null;
  if(hv!=null&&hv>=0&&hv<len){
   const x=X(hv);g.strokeStyle=css('--mut');g.lineWidth=1;g.beginPath();g.moveTo(x,T);g.lineTo(x,T+ph);g.stroke();
-  tip(g,u,x<L+pw/2?x+8*u:x-8*u,x<L+pw/2,[`第${hist[i0+hv].gen}代`,...vis.map(s=>`${s.l} ${fmt(data[s.k][hv])}`)],T+6*u,vis.map(s=>css(s.c)));
+  if(cv.id==='mc'){for(const s of vis){const v=data[s.k][hv];if(!Number.isFinite(v))continue;g.fillStyle=css('--card');g.strokeStyle=css(s.c);g.lineWidth=3*u;g.beginPath();g.arc(x,Y(s.ax||0,v),6*u,0,7);g.fill();g.stroke()}}
+  else tip(g,u,x<L+pw/2?x+8*u:x-8*u,x<L+pw/2,[`第${hist[i0+hv].gen}代`,...vis.map(s=>`${s.l} ${fmt(data[s.k][hv])}`)],T+6*u,vis.map(s=>css(s.c)));
  }
 }
 function tip(g,u,x,left,lines,y,cols){
@@ -247,33 +263,51 @@ function drawPhase(cv,def,hv){
   g.strokeStyle=css('--warn');g.lineWidth=3*u;g.beginPath();g.moveTo(mx-a,my-a);g.lineTo(mx+a,my+a);g.moveTo(mx+a,my-a);g.lineTo(mx-a,my+a);g.stroke()}
  cv._m=null;cv._pts=pts;
  if(hv!=null&&pts[hv]){const[px,py]=pts[hv],r=P2[hv];g.strokeStyle=css('--fg');g.lineWidth=2*u;g.beginPath();g.arc(px,py,7*u,0,7);g.stroke();
-  tip(g,u,px<L+pw/2?px+10*u:px-10*u,px<L+pw/2,[`第${r.gen}代`,`蟲 ${r.n}`,`天敵 ${r.np}`],T+6*u,[css('--s3'),css('--warn')])}
+  if(cv.id!=='mc')tip(g,u,px<L+pw/2?px+10*u:px-10*u,px<L+pw/2,[`第${r.gen}代`,`蟲 ${r.n}`,`天敵 ${r.np}`],T+6*u,[css('--s3'),css('--warn')])}
 }
 function frameAxes(g,u,w,h,L,Rm,T,B,yl,yh,xt,fx){
  const pw=w-L-Rm,ph=h-T-B;g.font=`${12*u}px system-ui`;g.lineWidth=1;
  for(let i=0;i<4;i++){const y=T+ph-i/3*ph;g.strokeStyle=css('--line');g.beginPath();g.moveTo(L,y);g.lineTo(L+pw,y);g.stroke();g.fillStyle=css('--mut');g.textAlign='right';g.fillText(fmt(yl+(yh-yl)*i/3),L-6*u,y+4*u)}
  return{pw,ph};
 }
-function drawCline(cv){
- const{g,w,h,u}=frameBox(cv),L=58*u,Rm=16*u,T=12*u,B=34*u,{pw,ph}=frameAxes(g,u,w,h,L,Rm,T,B,0,100),NB=20,bw=W/NB;
- const X=x=>L+x/W*pw,Y=v=>T+ph-v/100*ph;
- g.strokeStyle=css('--mut');g.lineWidth=2*u;g.setLineDash([7*u,5*u]);g.beginPath();for(let x=0;x<=W;x+=10){const y=Y(bgAt(x));x?g.lineTo(X(x),y):g.moveTo(X(x),y)}g.stroke();g.setLineDash([]);
- if(P.wall){g.strokeStyle=css('--fg');g.lineWidth=3*u;g.beginPath();g.moveTo(X(MIDX),T);g.lineTo(X(MIDX),T+ph);g.stroke()}
- const bins=Array.from({length:NB},()=>({s:0,n:0}));for(const b of bugs)if(b.alive){const i=Math.min(NB-1,(b.x/bw)|0);bins[i].s+=b.c;bins[i].n++}
- const mx=Math.max(1,...bins.map(b=>b.n));g.strokeStyle=css('--s3');g.fillStyle=css('--s3');g.lineWidth=2.4*u;g.beginPath();let pen=false;
- bins.forEach((b,i)=>{if(b.n<2){pen=false;return}const x=X((i+.5)*bw),y=Y(b.s/b.n);pen?g.lineTo(x,y):g.moveTo(x,y);pen=true});g.stroke();
- bins.forEach((b,i)=>{if(b.n<2)return;g.beginPath();g.arc(X((i+.5)*bw),Y(b.s/b.n),(2+5*Math.sqrt(b.n/mx))*u,0,7);g.fill()});
- g.fillStyle=css('--mut');g.textAlign='left';g.fillText('左',L,h-6*u);g.textAlign='right';g.fillText('右',L+pw,h-6*u);g.textAlign='center';g.fillText('位置（圓點越大＝該處蟲越多）',L+pw/2,h-6*u);cv._m=null;cv._pts=null;
+function snapAt(gi){const i=gi==null||gi>=hist.length?hist.length-1:gi;return{i,h:hist[i],s:snaps[i]}}
+function bgAtH(x,h){if(h.wall)return x<MIDX?h.bgL:h.bgR;const u=cl((x-(MIDX-CLW))/(2*CLW),0,1);return h.bgL*(1-u)+h.bgR*u}
+function head(g,u,L,pw,left,right){g.font=`${12*u}px system-ui`;g.fillStyle=css('--mut');g.textAlign='left';g.fillText(left,L,14*u);g.textAlign='right';g.fillStyle=css('--fg');g.fillText(right,L+pw,14*u)}
+function drawCline(cv,def,hv,gi){
+ const{g,w,h:ch,u}=frameBox(cv),{i,h,s}=snapAt(gi),L=58*u,Rm=16*u,T=24*u,B=50*u,NB=12,bw=W/NB;
+ const{pw,ph}=frameAxes(g,u,w,ch,L,Rm,T,B,0,100),X=x=>L+x/W*pw,Y=v=>T+ph-v/100*ph;
+ cv._m=null;cv._pts=null;cv._bins={L,pw,NB,gi:i};
+ head(g,u,L,pw,'體色（0 淺 – 100 深）',`第 ${h.gen} 代開始時・${s?s.x.length:0} 隻`);
+ const sy=T+ph+5*u,sh=11*u;for(let x=0;x<W;x+=10){g.fillStyle=gray(bgAtH(x+5,h));g.fillRect(X(x),sy,pw/W*10+.6,sh)}
+ g.strokeStyle=css('--line');g.lineWidth=1;g.strokeRect(L,sy,pw,sh);
+ g.fillStyle=css('--mut');g.font=`${12*u}px system-ui`;g.textAlign='left';g.fillText('左',L,ch-6*u);g.textAlign='right';g.fillText('右',L+pw,ch-6*u);g.textAlign='center';g.fillText('位置（下方色帶＝場地背景）',L+pw/2,ch-6*u);
+ if(!s){g.fillText('這一代的個體資料已釋放（只保留最近 3000 代）',L+pw/2,T+ph/2);return}
+ const bins=Array.from({length:NB},()=>({s:0,n:0}));for(let k=0;k<s.x.length;k++){const j=cl((s.x[k]/bw)|0,0,NB-1);bins[j].s+=s.c[k];bins[j].n++}
+ bins.forEach((b,j)=>{if(b.n>=3)return;g.fillStyle=css('--line');g.globalAlpha=.5;g.fillRect(X(j*bw),T,pw/NB,ph);g.globalAlpha=1;g.fillStyle=css('--mut');g.textAlign='center';g.fillText(b.n?'太少':'無蟲',X((j+.5)*bw),T+16*u)});
+ g.strokeStyle=css('--warn');g.lineWidth=2.4*u;g.setLineDash([8*u,5*u]);g.beginPath();for(let x=0;x<=W;x+=10){const y=Y(bgAtH(x,h));x?g.lineTo(X(x),y):g.moveTo(X(x),y)}g.stroke();g.setLineDash([]);
+ if(h.wall){g.strokeStyle=css('--fg');g.lineWidth=3*u;g.beginPath();g.moveTo(X(MIDX),T);g.lineTo(X(MIDX),T+ph);g.stroke()}
+ const r=2.8*u;g.lineWidth=.8*u;g.strokeStyle=css('--fg');
+ for(let k=0;k<s.x.length;k++){const x=X(s.x[k]),y=Y(s.c[k]);g.globalAlpha=.8;g.fillStyle=gray(s.c[k]);g.beginPath();g.arc(x,y,r,0,7);g.fill();g.globalAlpha=.35;g.stroke()}
+ g.globalAlpha=1;
+ const mx=Math.max(1,...bins.map(b=>b.n));g.strokeStyle=css('--s3');g.fillStyle=css('--s3');g.lineWidth=3.2*u;g.beginPath();let pen=false;
+ bins.forEach((b,j)=>{if(b.n<3){pen=false;return}const x=X((j+.5)*bw),y=Y(b.s/b.n);pen?g.lineTo(x,y):g.moveTo(x,y);pen=true});g.stroke();
+ bins.forEach((b,j)=>{if(b.n<3)return;g.beginPath();g.arc(X((j+.5)*bw),Y(b.s/b.n),(3.5+4*Math.sqrt(b.n/mx))*u,0,7);g.fill()});
+ if(hv!=null&&bins[hv]){const b=bins[hv],x=X((hv+.5)*bw);g.strokeStyle=css('--fg');g.lineWidth=1.5*u;g.strokeRect(X(hv*bw),T,pw/NB,ph);
+  tip(g,u,x<L+pw/2?X((hv+1)*bw)+6*u:X(hv*bw)-6*u,x<L+pw/2,[`位置 ${Math.round(hv*bw)}–${Math.round((hv+1)*bw)}`,`蟲 ${b.n} 隻`,`平均體色 ${b.n?fmt(b.s/b.n):'–'}`,`背景 ${fmt(bgAtH((hv+.5)*bw,h))}`],T+20*u,[css('--fg'),css('--s3'),css('--warn')])}
 }
-function drawHist(cv){
- const{g,w,h,u}=frameBox(cv),L=58*u,Rm=16*u,T=12*u,B=34*u,NB=10,cs=[Array(NB).fill(0),Array(NB).fill(0)];
- for(const b of bugs)if(b.alive)cs[sideOf(b)][Math.min(NB-1,(b.c/10)|0)]++;
- const mx=Math.max(1,...cs[0],...cs[1]),{pw,ph}=frameAxes(g,u,w,h,L,Rm,T,B,0,mx),bw=pw/NB;
- for(let i=0;i<NB;i++)for(let s=0;s<2;s++){const hh=cs[s][i]/mx*ph;g.fillStyle=css(s?'--s2':'--s1');g.fillRect(L+i*bw+bw*(.08+s*.42),T+ph-hh,bw*.4,hh)}
- g.fillStyle=css('--mut');g.textAlign='center';for(let i=0;i<NB;i++)g.fillText(i*10+'–'+(i*10+10),L+(i+.5)*bw,h-6*u);cv._m=null;cv._pts=null;
+function drawHist(cv,def,hv,gi){
+ const{g,w,h:ch,u}=frameBox(cv),{i,h,s}=snapAt(gi),L=58*u,Rm=16*u,T=24*u,B=34*u,NB=10,cs=[Array(NB).fill(0),Array(NB).fill(0)];
+ if(s)for(let k=0;k<s.x.length;k++)cs[s.x[k]<MIDX?0:1][cl((s.c[k]/10)|0,0,NB-1)]++;
+ const mx=Math.max(1,...cs[0],...cs[1]),{pw,ph}=frameAxes(g,u,w,ch,L,Rm,T,B,0,mx),bw=pw/NB;
+ cv._m=null;cv._pts=null;cv._bins={L,pw,NB,gi:i};
+ head(g,u,L,pw,'隻數',`第 ${h.gen} 代開始時・${s?s.x.length:0} 隻`);
+ for(let k=0;k<NB;k++)for(let sd=0;sd<2;sd++){const hh=cs[sd][k]/mx*ph;g.fillStyle=css(sd?'--s2':'--s1');g.fillRect(L+k*bw+bw*(.08+sd*.42),T+ph-hh,bw*.4,hh)}
+ g.fillStyle=css('--mut');g.textAlign='center';for(let k=0;k<NB;k++)g.fillText(k*10+'–'+(k*10+10),L+(k+.5)*bw,ch-6*u);
+ if(hv!=null&&hv<NB){g.strokeStyle=css('--fg');g.lineWidth=1.5*u;g.strokeRect(L+hv*bw,T,bw,ph);const x=L+(hv+.5)*bw;
+  tip(g,u,x<L+pw/2?L+(hv+1)*bw+6*u:L+hv*bw-6*u,x<L+pw/2,[`體色 ${hv*10}–${hv*10+10}`,`左區 ${cs[0][hv]} 隻`,`右區 ${cs[1][hv]} 隻`],T+6*u,[css('--s1'),css('--s2')])}
 }
-function drawChart(cv,def,hv){
- if(def.type==='phase')drawPhase(cv,def,hv);else if(def.type==='cline')drawCline(cv);else if(def.type==='hist')drawHist(cv);else drawTS(cv,def,hv);
+function drawChart(cv,def,hv,gi){
+ if(def.type==='phase')drawPhase(cv,def,hv);else if(def.type==='cline')drawCline(cv,def,hv,gi);else if(def.type==='hist')drawHist(cv,def,hv,gi);else drawTS(cv,def,hv);
 }
 function chipsFor(box,def){
  box.innerHTML='';
@@ -285,6 +319,7 @@ function hover(cv,def,ev){
  const r=cv.getBoundingClientRect(),x=(ev.clientX-r.left)*cv.width/r.width,y=(ev.clientY-r.top)*cv.height/r.height;let hv=null;
  if(cv._pts){let bd=1e18;cv._pts.forEach((p,i)=>{const q=(p[0]-x)**2+(p[1]-y)**2;if(q<bd){bd=q;hv=i}})}
  else if(cv._m){const m=cv._m;hv=Math.max(0,Math.min(m.len-1,Math.round((x-m.L)/m.pw*(m.len-1))))}
+ else if(cv._bins){const m=cv._bins;hv=cl(Math.floor((x-m.L)/m.pw*m.NB),0,m.NB-1);return drawChart(cv,def,hv,m.gi)}
  drawChart(cv,def,hv);
 }
 const cards=$('#charts');
@@ -294,13 +329,46 @@ for(const def of CH){
  cv.addEventListener('pointerdown',e=>hover(cv,def,e));cv.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')hover(cv,def,e)});cv.addEventListener('pointerleave',()=>drawChart(cv,def));
  d.querySelector('[data-z]').onclick=()=>openZoom(def);
 }
-const mc=$('#mc');
-mc.addEventListener('pointerdown',e=>zoomDef&&hover(mc,zoomDef,e));mc.addEventListener('pointermove',e=>{if(zoomDef&&e.pointerType==='mouse')hover(mc,zoomDef,e)});mc.addEventListener('pointerleave',()=>zoomDef&&drawChart(mc,zoomDef));
-function openZoom(def){zoomDef=def;$('#mt').textContent=def.t;chipsFor($('#mchips'),def);$('#modal').hidden=false;drawChart(mc,def)}
-function closeZoom(){zoomDef=null;$('#modal').hidden=true}
+const mc=$('#mc');let zSel=null,zDrag=false,zBin=null;
+function zWin(){const n=hist.length;return{n,i0:view.last?Math.max(0,n-view.last):0}}
+function zIdx(){const{n,i0}=zWin();if(zSel==null)return n-1;const i=hist.findIndex(h=>h.gen===zSel);return i<0?n-1:Math.max(i0,i)}
+function setZ(i){const{n}=zWin();i=cl(i,0,n-1);zSel=i>=n-1?null:hist[i].gen;renderZoom()}
+function zPick(e){
+ const r=mc.getBoundingClientRect(),x=(e.clientX-r.left)*mc.width/r.width,y=(e.clientY-r.top)*mc.height/r.height;
+ if(mc._bins){const m=mc._bins;zBin=cl(Math.floor((x-m.L)/m.pw*m.NB),0,m.NB-1);renderZoom();return}
+ const{i0}=zWin();
+ if(mc._pts){let bd=1e18,hi=0;mc._pts.forEach((p,i)=>{const q=(p[0]-x)**2+(p[1]-y)**2;if(q<bd){bd=q;hi=i}});setZ(i0+hi)}
+ else if(mc._m){const m=mc._m;setZ(m.i0+cl(Math.round((x-m.L)/m.pw*(m.len-1)),0,m.len-1))}
+}
+mc.addEventListener('pointerdown',e=>{if(!zoomDef)return;zDrag=true;try{mc.setPointerCapture(e.pointerId)}catch(_){}zPick(e)});
+mc.addEventListener('pointermove',e=>{if(zoomDef&&zDrag)zPick(e)});
+for(const t of['pointerup','pointercancel'])mc.addEventListener(t,()=>{zDrag=false});
+$('#mgen').oninput=e=>setZ(+e.target.value);
+$('#mprev').onclick=()=>setZ(zIdx()-1);$('#mnext').onclick=()=>setZ(zIdx()+1);$('#mlatest').onclick=()=>{zSel=null;renderZoom()};
+const dlt=(a,b)=>{if(!Number.isFinite(a)||!Number.isFinite(b))return'';const d=a-b;return(d>0?'+':d<0?'−':'±')+fmt(Math.abs(d))};
+const row=(c,l,v,pv)=>`<div class="r"><i style="background:${c}"></i>${l}<b>${fmt(v)}</b><small>${pv===undefined?'':dlt(v,pv)}</small></div>`;
+function infoHTML(def,gi){
+ const h=hist[gi],p=hist[gi-1]||{},evs=evlog.filter(e=>e.gen===h.gen).map(e=>e.name);
+ let o=`<div class="hd">第 ${h.gen} 代${zSel==null?'（最新）':''}・蟲 ${h.n} 隻・天敵 ${h.np} 隻</div>`;
+ if(evs.length)o+=`<div class="ev">這一代發生：${evs.join('、')}</div>`;
+ if(def.s){for(const s of def.s)o+=row(`var(${s.c})`,s.l,h[s.k],p[s.k]);o+=`<div class="nt">右側小字＝和前一代相比的變化${view.smooth?'；這裡顯示原始數值（未平滑）':''}。</div>`}
+ else if(def.type==='phase'){o+=row('var(--s1)','蟲',h.n,p.n)+row('var(--warn)','天敵',h.np,p.np)+row('var(--s3)','天敵視力',h.ps,p.ps)}
+ else{const s=snaps[gi];let cL=0,nL=0,cR=0,nR=0;if(s)for(let k=0;k<s.x.length;k++){if(s.x[k]<MIDX){cL+=s.c[k];nL++}else{cR+=s.c[k];nR++}}
+  o+=row('var(--s1)','左區平均體色',nL?cL/nL:NaN)+row('var(--s1)','左區背景',h.bgL)+row('var(--s1)','左區蟲數',nL)+row('var(--s2)','右區平均體色',nR?cR/nR:NaN)+row('var(--s2)','右區背景',h.bgR)+row('var(--s2)','右區蟲數',nR)+row('var(--warn)','平均保護色差異',h.mm,p.mm)+row('var(--s3)','左右體色差異 η²',h.Q,p.Q);
+  o+=`<div class="nt">${def.type==='cline'?'點圖上任一段位置可看那一段的蟲數與平均體色。':'點圖上任一長條可看該體色範圍的隻數。'}</div>`}
+ return o;
+}
+function renderZoom(){
+ if(!zoomDef)return;const def=zoomDef,{n,i0}=zWin(),gi=zIdx(),sl=$('#mgen');
+ sl.min=i0;sl.max=n-1;sl.value=gi;$('#mgl').textContent=`第 ${hist[gi].gen} 代${zSel==null?'（最新）':''}`;
+ if(def.type==='cline'||def.type==='hist')drawChart(mc,def,zBin,gi);else drawChart(mc,def,gi-i0);
+ $('#minfo').innerHTML=infoHTML(def,gi);
+}
+function openZoom(def){zoomDef=def;zSel=null;zBin=null;$('#mt').textContent=def.t;chipsFor($('#mchips'),def);$('#modal').hidden=false;renderZoom()}
+function closeZoom(){zoomDef=null;zDrag=false;$('#modal').hidden=true}
 $('#mclose').onclick=closeZoom;$('#modal').addEventListener('pointerdown',e=>{if(e.target.id==='modal')closeZoom()});
-addEventListener('keydown',e=>{if(e.key==='Escape'){closeZoom();$('#fieldwrap').classList.remove('full')}});
-function renderAll(){for(const def of CH)drawChart(def.cv,def);if(zoomDef)drawChart(mc,zoomDef)}
+addEventListener('keydown',e=>{if(e.key==='Escape'){closeZoom();$('#fieldwrap').classList.remove('full')}else if(zoomDef&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();setZ(zIdx()+(e.key==='ArrowLeft'?-1:1))}});
+function renderAll(){for(const def of CH)drawChart(def.cv,def);renderZoom()}
 $('#v_smooth').onchange=e=>{view.smooth=+e.target.value;renderAll()};
 $('#v_last').onchange=e=>{view.last=+e.target.value;renderAll()};
 $('#v_zero').onclick=e=>{view.zero=!view.zero;e.target.setAttribute('aria-pressed',view.zero);e.target.textContent=view.zero?'縱軸：從 0 起算':'縱軸：自動縮放';renderAll()};
@@ -325,7 +393,6 @@ function loop(now){
   while(acc>=dt){step(dt);acc-=dt;if(performance.now()-t0>22){acc=0;break}}
   draw();
   if(shownLen!==hist.length){shownLen=hist.length;renderAll();syncUI()}
-  else if(frame%30===0){drawChart(CH.find(d=>d.id==='cline').cv,CH.find(d=>d.id==='cline'));drawChart(CH.find(d=>d.id==='hist').cv,CH.find(d=>d.id==='hist'))}
  }
 }
 requestAnimationFrame(loop);
