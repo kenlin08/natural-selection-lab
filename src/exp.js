@@ -1,3 +1,5 @@
+/* 註（V2.2.1）：本腳本保留 V2.2 當時的欄位名稱，讓重跑結果能和 data/compare_results.csv 逐位元比對。
+   「沒有人為天擇」＝現在的「沒有指定選汰」；「人為天擇淘汰」＝上一代被指定選汰淘汰的數量（第 g 列＝第 g−1 代）。 */
 /* 四種天擇 × 10 個種子 × 100 代：與網頁「天擇比較實驗」完全相同的設定與程式（runOne） */
 const fs=require('fs');const {make}=require('./lib.js');
 const D=make().DEF,base={...D,pred:0,dis:0,pol:0,wall:0,imm:0,mig:0,sexSel:0,warm:0,T:20};

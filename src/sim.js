@@ -83,6 +83,8 @@ function record(){
  const cs=Float32Array.from(bugs,b=>b.c),st=colorStats(cs);
  const bm=new Float32Array(NBX),bn=new Uint16Array(NBX);for(const b of bugs){const j=cl((b.x/(W/NBX))|0,0,NBX-1);bm[j]+=b.c;bn[j]++}for(let j=0;j<NBX;j++)bm[j]=bn[j]?bm[j]/bn[j]:NaN;
  snaps.push({x:Float32Array.from(bugs,b=>b.x),c:cs,bm,bn});if(snaps.length>3000)snaps[snaps.length-3001]=null;
+ /* 世代標示：sel、nomate、RI、rin、RIs、risn、pred、starve、heat、sick、pborn、pdied 是上一代（第 gen−1 代）發生的事，
+    因為 record() 在 gen++ 之後才執行；其他欄位是第 gen 代開始時（新生個體）的普查。網頁與 CSV 標示為「上一代」，數據本身不移動。 */
  hist.push({gen,wall:P.wall?1:0,mm,gA:gv.gA,gW:gv.gW,sel:cnt.sel,nomate:lastNoMate,n:bugs.length,nL:Ls.length,nR:Rs.length,c:st.m,cL:mean(Ls,'c'),cR:mean(Rs,'c'),bgL:bgEff(0),bgR:bgEff(1),v:mean(bugs,'v'),z:mean(bugs,'z'),zo:zopt(),r:mean(bugs,'r'),o:mean(bugs,'o'),k:mean(bugs,'k'),sdc:st.sd,pL:st.pL,pM:st.pM,pD:st.pD,e0:st.e0,e1:st.e1,bc:st.bc,vr:st.vr,bim:st.bim,Q:eta2(Ls,Rs,'c'),RI:lastRI,rin:lastRIn,RIs:lastRIs,risn:lastRIsn,pred:cnt.pred,starve:cnt.starve,heat:cnt.heat,sick:cnt.sick,T:Tnow(),np:preds.length,ps:mean(preds,'s'),psp:mean(preds,'sp'),pborn:cnt.pborn,pdied:cnt.pdied});
  /* 區域滅絕：上一代這一區還有蟲、這一代沒有（整個族群滅絕時由滅絕報告處理） */
  if(prev&&bugs.length)for(const sd of [0,1]){const nm=sd?'右區':'左區',pn=sd?prev.nR:prev.nL,nn=sd?Rs.length:Ls.length;
@@ -179,7 +181,8 @@ function predRound(){
  if(P.pred>0&&next.length<2&&rng()<.3){const p=newPred();next.push(p);cnt.pborn++;if(wasZero)evlog.push({gen,name:'外地天敵遷入',auto:1})}
  preds=next;
 }
-/* 人為天擇（只針對體色 c，0 淺–100 深）：傳回「通過這一關的存活機率」，S＝強度（0–1），ω＝20。
+/* 指定存活率選汰（簡稱「指定選汰」；只針對體色 c，0 淺–100 深）：由使用者直接指定不同體色的存活率，用來模擬三種天擇類型，不是人工育種（人擇）。
+   傳回「通過這一關的存活機率」，S＝強度（0–1），ω＝20。
    0 關閉：1
    1 方向性：偏深色 w＝1−S(1−c/100)；偏淺色 w＝1−S·c/100。存活率隨體色往有利方向單調增加；不使用目標值。
    2 穩定性：w＝1−S[1−exp(−(c−θ)²/(2ω²))]，越接近目標值 θ 越容易存活。
@@ -257,7 +260,7 @@ function breed(){
  }
  /* 跨區交配減少指數：只用這一代「成功交配」的配對。雌、雄各自依交配當時所在位置分左右：
     預期跨區比例 E＝P(雌左)P(雄右)+P(雌右)P(雄左)，實際比例 O＝跨區配對數／配對數，指數＝1−O/E（可小於 0）。
-    NA 代碼：1 無性生殖、2 屏障開啟、3 成功交配不足 30 對、4 某一區參與交配的雌或雄少於 5、5 預期跨區比例 < 0.05、6 第一代還沒有交配。
+    NA 代碼：1 無性生殖、2 屏障開啟、3 成功交配不足 30 對、4 某一區參與交配的雌或雄少於 5、5 預期跨區比例 < 0.05、6 還沒有上一代的交配（第 1 代）。這些值在 record() 記到下一代那一列。
     注意：蟲只和附近的蟲交配，左右區又很大，所以就算完全沒有擇偶偏好，跨區交配本來就很少，這個指數會接近 1。
     因此另外計算「扣除距離後的跨區交配減少」RIs：每一次成功交配，用同樣的距離與基本權重、但「不考慮體色偏好」，
     算出這隻雌蟲選到另一區雄蟲的機率 q，取平均得到 Es；RIs＝1−O/Es。沒有擇偶偏好時 RIs 約為 0；偏好讓跨區交配變少時 RIs 變大。
@@ -282,7 +285,7 @@ function breed(){
 }
 /* 蟲族群滅絕報告：最後一代發生了什麼，以及最近幾代的趨勢 */
 function extReport(r){
- const CN={pred:'被天敵吃掉',starve:'餓死',heat:'溫度不適',sick:'疾病',sel:'人為天擇'};
+ const CN={pred:'被天敵吃掉',starve:'餓死',heat:'溫度不適',sick:'疾病',sel:'指定選汰'};
  const ds=Object.entries(r.dc).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]);
  let direct;
  if(r.surv===0)direct=`第 ${r.gen} 代的 ${r.n0} 隻蟲全部在繁殖前死亡`;
@@ -300,7 +303,7 @@ function extReport(r){
  if(P.dis>0)ctx.push(`疾病強度 ${P.dis}`);
  if(P.pol>0)ctx.push(`污染 ${P.pol}：背景變深、食物變少、突變率上升（本模擬的假設）`);
  if(P.hab<100)ctx.push(`棲地只剩 ${P.hab}%`);
- if(P.selMode&&P.selStr>0)ctx.push(`人為天擇開啟（強度 ${P.selStr}%）`);
+ if(P.selMode&&P.selStr>0)ctx.push(`指定選汰開啟（強度 ${P.selStr}%）`);
  const evs=evlog.filter(e=>!e.auto&&e.gen>=r.gen-5).map(e=>`第${e.gen}代${e.name}`);if(evs.length)ctx.push('最近發生的事件：'+evs.join('、'));
  return{gen:r.gen,direct,last:ds.map(([k,v])=>`${CN[k]} ${v}`).join('、')||'無',
   main:main.slice(0,3).map(([k,v])=>`${CN[k]}（${Math.round(v/tot*100)}%）`).join('、')||'無',trend,ctx};
