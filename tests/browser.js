@@ -1,5 +1,5 @@
 /* 瀏覽器測試（Chromium，playwright）：載入 index.html，檢查控制項、快速實驗、事件、播放、圖表與放大面板、CSV、天擇比較實驗，
-   以及 V2.2.1 的改名與「上一代」標示，最後確認網頁裡的模擬和 data/compare_results.csv 完全相同。
+   以及 V2.2.1 的改名與「上一代」標示、V2.2.2 的遺傳用語（表現型／遺傳效應值），最後確認網頁裡的模擬和 data/compare_results.csv 完全相同。
    用法：node tests/browser.js [存放截圖的資料夾]（不給資料夾就不存截圖） */
 const path=require('path'),fs=require('fs');
 let chromium;try{({chromium}=require('playwright'))}catch(e){console.log('需要 playwright（npm i playwright）');process.exit(2)}
@@ -59,6 +59,23 @@ const shot=async(p,name)=>{if(SHOT){fs.mkdirSync(SHOT,{recursive:true});await p.
  ok(same,'CSV 數值和每代記錄完全相同（只有欄位名稱改變）');
  const doc=await p.$$eval('#coldoc tr',rs=>rs.length-1);ok(doc===45,`「欄位說明」列出 ${doc} 個欄位`);
 
+ /* 4b. V2.2.2 遺傳用語：表現型與遺傳效應值分開標示，不把連續效應值稱為等位基因頻率 */
+ const gl=await p.evaluate(()=>{const T=id=>CH.find(d=>d.id===id).cv.parentElement.querySelector('.ct b').textContent,all=document.body.textContent;
+  const freq=(all.match(/基因頻率/g)||[]).length,neg=(all.match(/不是傳統的等位基因頻率|不是等位基因頻率/g)||[]).length;
+  const px=CH.map(d=>{const c=d.cv,a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=3;i<a.length;i+=4)if(a[i])n++;return[d.id,n]});
+  return{hist:T('hist'),cline:T('cline'),cls:T('cls'),map:T('map'),div:T('div'),gv:T('gv'),gvL:CH.find(d=>d.id==='gv').s.map(s=>s.l),divL:CH.find(d=>d.id==='div').s.map(s=>s.l),
+   freq,neg,ver:document.querySelector('h1 small').textContent,coldoc:document.querySelector('#coldoc').textContent,lim:[...document.querySelectorAll('section')].find(s=>s.querySelector('h2')?.textContent==='模型限制').textContent,px}});
+ ok(gl.ver==='V2.2.2','標題旁顯示版本 '+gl.ver);
+ ok(gl.hist==='體色表現型分布（每代開始時）'&&gl.cline==='體色表現型 vs 位置（每代開始時）'&&gl.cls.includes('（表現型）')&&gl.map.includes('表現型平均')&&gl.div.startsWith('體色表現型變異')&&gl.divL[0]==='體色表現型標準差',
+  `個體性狀的分布圖都標示為表現型：${gl.hist}、${gl.cline}、${gl.cls}、${gl.map}、${gl.div}`);
+ ok(gl.gv==='遺傳效應值變異（體色的 6 個基因座）'&&gl.gvL[0]==='等位基因效應值標準差（各基因座平均）'&&gl.gvL[1]==='個體內兩份等位基因效應值的差（平均）',`基因層次的圖改名「${gl.gv}」：${gl.gvL.join('、')}`);
+ ok(gl.freq===gl.neg&&gl.freq>0,`頁面上「基因頻率」出現 ${gl.freq} 次，全部是「不是…等位基因頻率」的否定說明`);
+ ok(head.includes('體色表現型標準差')&&head.includes('體色等位基因效應值標準差')&&head.includes('體色個體內兩份等位基因效應值差')&&!head.includes('體色標準差')&&!head.includes('等位基因效應值標準差'),
+  'CSV 欄位：體色表現型標準差、體色等位基因效應值標準差、體色個體內兩份等位基因效應值差');
+ ok(gl.coldoc.includes('不是等位基因頻率')&&gl.coldoc.includes('不是雜合度')&&gl.coldoc.includes('個體體色（表現型）的標準差'),'「欄位說明」寫明哪些是表現型、哪些是遺傳效應值');
+ ok(gl.lim.includes('突變只作用在子代的基因上')&&gl.lim.includes('本模型沒有設定環境對表現型的影響')&&gl.lim.includes('沒有個體因為環境需要而改變基因的機制'),'模型限制寫明遺傳機制：突變只改基因、沒有環境對表現型的影響、沒有因環境需要而改變基因');
+ ok(gl.px.every(([id,n])=>n>2000),'所有圖表都有畫出內容：'+gl.px.map(([id,n])=>id+' '+n).join('、'));
+
  /* 5. 區域滅絕文字改成「上一代」 */
  const ext=await p.evaluate(()=>({n:regExt.filter(e=>!e.back).length,t:document.querySelector('#ext').innerText}));
  ok(ext.n>0&&ext.t.includes('上一代（第')&&ext.t.includes('上一代在')&&!ext.t.includes('這一代在'),`區域滅絕紀錄（${ext.n} 筆消失）標示上一代的死因`);
@@ -78,7 +95,7 @@ const shot=async(p,name)=>{if(SHOT){fs.mkdirSync(SHOT,{recursive:true});await p.
   if(JSON.stringify(o.ser.c)!==JSON.stringify(r.c)||JSON.stringify(o.ser.n)!==JSON.stringify(r.n)||JSON.stringify(o.ser.sel)!==JSON.stringify(r.sel))eq=false}
  ok(eq,'天擇比較實驗：網頁背景運算的結果和 Node.js 完全相同');
  const tbl=await p.$eval('#cmpTbl',e=>e.innerText),pair=await p.$eval('#cmpPair',e=>e.innerText),cap=await p.$$eval('#cmpCharts .ccap',e=>e.map(x=>x.textContent));
- ok(tbl.includes('沒有指定選汰')&&tbl.includes('每代被指定選汰淘汰（第 1–20 代平均）')&&pair.includes('與「沒有指定選汰」比較')&&cap.some(t=>t.includes('第 g−1 代')),'比較實驗的條件名稱、表格與淘汰數圖改用新名稱並標示上一代');
+ ok(tbl.includes('沒有指定選汰')&&tbl.includes('最後體色表現型標準差')&&tbl.includes('每代被指定選汰淘汰（第 1–20 代平均）')&&pair.includes('與「沒有指定選汰」比較')&&cap.some(t=>t.includes('第 g−1 代')),'比較實驗的條件名稱、表格與淘汰數圖改用新名稱並標示上一代');
  await p.evaluate(()=>document.querySelector('#cmpsec').scrollIntoView());await shot(p,'compare.png');
 
  /* 8. 網頁裡的模擬＝原本存下來的數據（data/compare_results.csv，沒有指定選汰，種子 1，第 1–101 代） */
