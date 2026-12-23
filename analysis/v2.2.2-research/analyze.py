@@ -385,18 +385,20 @@ def exp1():
     ever = TY.groupby('組別')['第0–100代曾被判定為雙峰（1＝是）'].sum(); bim = {g: [int((q == 1).sum()), int((q == .5).sum()), int((q == 0).sum()), int(q.isna().sum())] for g, q in TY.groupby('組別')['模型的雙峰判斷（1 雙峰、0.5 不確定、0 沒有、空白 NA）']}
     selrate = {g: float((df[(df.group == g) & df.t.between(50, 99)].sel / df[(df.group == g) & df.t.between(50, 99)].n).groupby(df.seed).mean().mean()) for g in M}
     # 圖
-    fig, axs = new(13.5, 9, 4, 5, sharex=True, sharey=True)
+    fig, axs = new(10.4, 8.4, 4, 5, sharex=True, sharey=True)
     for i, g in enumerate(E.groups):
         for j, t in enumerate(T):
             P, _ = color_props(E, g, t); ax = axs[i, j]; ax.bar(np.arange(20) * 5 + 2.5, P.mean(0) * 100, width=4.3, color=COL[g]); ax.set_xlim(0, 100); ax.set_ylim(0, 100); ax.set_xticks([0, 50, 100])
             if i == 0: ax.set_title(f'第 {t} 代', fontsize=12.5)
-            if j == 0: ax.set_ylabel(f'{g}（n＝{len(P)}）\n個體比例（%）', fontsize=11.5)
-            if i == 3: ax.set_xlabel('體色（0 淺–100 深）')
-    E.save(fig, 'exp1_體色分布_各代.png', '三種選汰把體色分布帶往不同的形狀', f'每格直方圖寬 5；長條＝30 個種子的平均比例（沒有誤差線）；四組都沒有天敵，選汰強度 50%；{SEED_NOTE}',
-           '分裂性那一列看起來兩端都有，但那是 30 個種子平均的結果；單一種子的情形見「各種子第 100 代分布」')
+            if j == 0: ax.set_ylabel(f'{g}\n（n＝{len(P)}）', fontsize=12.5)
+    fig.supxlabel('體色（0 淺–100 深）', fontsize=12.5); fig.supylabel('個體比例（%）', fontsize=12.5)
+    for ax in axs[3]:
+        for lab, ha in zip(ax.get_xticklabels(), ('left', 'center', 'right')): lab.set_ha(ha)
+    E.save(fig, 'exp1_體色分布_各代.png', '三種選汰把體色分布帶往不同的形狀', f'每格寬 5；長條＝30 個種子的平均比例（沒有誤差線）；四組都沒有天敵，選汰強度 50%；\n{SEED_NOTE}',
+           '分裂性那一列看起來兩端都有，其實是 30 個種子平均的結果，單一種子幾乎都只剩一端')
     from matplotlib.colors import LinearSegmentedColormap
     cm = LinearSegmentedColormap.from_list('b', ['#ffffff', '#cce3fd', '#84b9f3', '#338ced', '#1757ac', '#0e3d7e'])
-    fig, axs = new(12, 7.4, 1, 2)
+    fig, axs = new(9.6, 7.4, 1, 2)
     for ax, g in zip(axs, [C, '分裂性']):
         P, sd = color_props(E, g, 100); o = np.argsort((P * (np.arange(20) * 5 + 2.5)).sum(1)); im = ax.imshow(P[o] * 100, aspect='auto', cmap=cm, vmin=0, vmax=100, extent=[0, 100, len(P), 0], interpolation='nearest')
         ax.set_yticks(np.arange(len(P)) + .5); ax.set_yticklabels(sd[o], fontsize=8.5); ax.grid(False); ax.tick_params(axis='y', length=0)
@@ -453,7 +455,7 @@ def exp2():
         if key == 'c': ref(ax, 25, '背景 25', x=.01, va='top')
         else: ax.set_ylim(bottom=0)
         E.save(fig, fn, ttl, BAND_NOTE)
-    fig, axs = new(13, 4.8, 1, 2); E.band(axs[0], 'np', groups=[A], dec=1); E.band(axs[1], 'n', dec=0)
+    fig, axs = new(10.4, 4.8, 1, 2); E.band(axs[0], 'np', groups=[A], dec=1); E.band(axs[1], 'n', dec=0)
     for ax, yl in zip(axs, ['天敵數量（隻）', '蟲的族群數量（隻）']): ax.set_xlabel(XG); ax.set_ylabel(yl); ax.set_ylim(bottom=0)
     E.save(fig, 'exp2_天敵與族群數量.png', '天敵先增加再減少；有天敵的族群比較小', BAND_NOTE)
     fig, ax = new(6.6, 5.6); paired_panel(ax, E.at(A, 100, 'D'), E.at(B, 100, 'D'), A, B, 'D＝|平均體色 − 背景 25|（第 100 代）', R, 'D'); ax.set_title(stat_sub(R, 'D'), fontsize=11, color=INK2, loc='left'); E.save(fig, 'exp2_D配對比較_第100代.png', '第 100 代：有天敵組更接近背景', PAIR_NOTE.replace('；', '；\n', 1))
@@ -500,15 +502,15 @@ def exp4():
     E.csv('variance_test.csv', [{'比較': '兩組體色改變量（第100代−第0代，保留正負號）在種子之間的標準差', '方法': 'Pitman–Morgan 配對變異數檢定', '種子數': 30, '小族群標準差': sS, '大族群標準差': sL, '比值（小÷大）': sS / sL, '比值bootstrap 95%下限': lo, '比值bootstrap 95%上限': hi, 'r（和與差）': rpm, 'p': ppm,
                                  'Brown–Forsythe p（穩健性檢查）': bf, '中性理論預測標準差（小）': th[S], '中性理論預測標準差（大）': th[L]}])
     extS, extL = pop[0]['滅絕種子數'], pop[1]['滅絕種子數']; npsum = int(df.np.abs().sum()); selsum = int(df.sel.fillna(0).sum()); kmax = float(df.k.abs().max()); vz = float(max((df.v - 1).abs().max(), (df.z - 1).abs().max())); mut = int(df.mutA.fillna(0).sum()); write_dists(E)
-    fig, axs = new(13, 5.2, 1, 2, sharey=True)
-    for ax, g, tx in zip(axs, (S, L), ('起始 50 隻、負載力 100', '起始 300 隻、負載力 300')):
+    fig, axs = new(10, 5, 1, 2, sharey=True)
+    for ax, g, tx in zip(axs, (S, L), ('起始 50、負載力 100', '起始 300、負載力 300')):
         d = df[df.group == g]
         for _, q in d.groupby('seed'): ax.plot(q.t, q.c, color=COL[g], lw=1, alpha=.5)
         a = E.agg(g, 'c'); ax.plot(a.index, a['mean'], color=INK, lw=2.4); ax.annotate('30 個種子的平均', xy=(62, a['mean'].iloc[62]), xytext=(0, 9), textcoords='offset points', fontsize=11, ha='center', bbox=dict(fc='white', ec='none', alpha=.85, pad=1.5))
         ax.set_title(f'{g}：{tx}（n＝30）', fontsize=13, loc='left'); ax.set_xlabel(XG); ax.set_ylim(0, 100)
         dl = dS if g == S else dL; ax.annotate(f'第 100 代改變量的標準差 {dl.std(ddof=1):.1f}', xy=(.02, .04), xycoords='axes fraction', fontsize=11.5, color=INK)
     axs[0].set_ylabel('平均體色（0 淺–100 深）')
-    E.save(fig, 'exp4_各種子平均體色軌跡.png', '體色沒有被選汰時仍會隨機改變，小族群散得比較開', f'每條細線是一個種子；沒有天敵、指定選汰與突變，速度和體型凍結，交配不看體色；{SEED_NOTE}', '兩組的平均都停在 50 附近：改變沒有固定方向，是遺傳漂變的特徵')
+    E.save(fig, 'exp4_各種子平均體色軌跡.png', '體色沒有被選汰時仍會隨機改變，小族群散得比較開', f'每條細線是一個種子；沒有天敵、指定選汰與突變，速度和體型凍結，交配不看體色；\n{SEED_NOTE}', '兩組的平均都停在 50 附近：改變沒有固定方向，是遺傳漂變的特徵')
     fig, ax = new(8.6, 5); its = []
     for g, K in ((L, 300), (S, 100)):
         d = df[df.group == g].groupby('t').n.agg(['mean', 'min', 'max']); ax.fill_between(d.index, d['min'], d['max'], color=COL[g], alpha=.16, lw=0); ax.plot(d.index, d['mean'], color=COL[g], lw=2); its.append((100, d['mean'].iloc[-1], f'{g}：{d["mean"].iloc[-1]:.0f} 隻', COL[g])); ref(ax, K, f'{g}的負載力 {K}', x=.5, ha='center')
@@ -565,19 +567,19 @@ def exp5():
     for g in (W, N):
         for lab, a, b in (('第 0–99 代', 0, 99), ('第 100–119 代', 100, 119)): flow[(g, lab)] = {k: describe(E.per_seed(g, k, a, b)) for k in ('mig', 'moved', 'cross', 'crossProp', 'RI', 'RIs', 'm')}
     FL = [{'組別': g, '期間': lab, **{f'{NAME[k]}：{x}': v[k][y] for k in v for x, y in (('平均', 'mean'), ('標準差', 'sd'), ('種子數', 'n'))}} for (g, lab), v in flow.items()]; E.csv('gene_flow.csv', FL); write_dists(E)
-    LR, RC = ORANGE, BLUE; fig, axs = new(13.4, 5.4, 1, 2, sharey=True)
+    LR, RC = ORANGE, BLUE; fig, axs = new(10.4, 5.2, 1, 2, sharey=True)
     for ax, g in zip(axs, (W, N)):
         its = []
         for k, c, lab in (('cR', RC, '右區'), ('cL', LR, '左區')):
             d = E.agg(g, k); ax.fill_between(d.index, d['mean'] - d['h'], d['mean'] + d['h'], color=c, alpha=.14, lw=0); ax.plot(d.index, d['mean'], color=c, lw=2); its.append((120, d['mean'].iloc[-1], f'{lab}：{d["mean"].iloc[-1]:.0f}', c))
-        ref(ax, 85, '右區背景 85', va='bottom'); ref(ax, 15, '左區背景 15', va='top'); ax.set_ylim(0, 100); ax.set_xlabel(XG); ax.set_title({W: '有屏障（遷徙率 0.5%；第 100 代移除）', N: '無屏障'}[g] + '　n＝30', fontsize=13, loc='left')
+        ref(ax, 85, '右區背景 85', va='bottom'); ref(ax, 15, '左區背景 15', va='top'); ax.set_ylim(0, 100); ax.set_xlabel(XG); ax.set_title({W: '有屏障，第 100 代移除（n＝30）', N: '無屏障（n＝30）'}[g], fontsize=13, loc='left')
         if g == W: vline(ax, 100, '移除屏障')
         end_labels(ax, its)
     axs[0].set_ylabel('區域平均體色（0 淺–100 深）')
-    E.save(fig, 'exp5_左右平均體色.png', '有屏障時左右兩區的體色差得更遠；移除屏障後又靠近', f'線＝30 個種子的平均；帶狀範圍＝平均的 95% 信賴區間（t 分布）；有屏障的種子 506 右區曾經沒有蟲，那幾代右區 n＝29；\n{SEED_NOTE}')
+    E.save(fig, 'exp5_左右平均體色.png', '有屏障時左右兩區的體色差得更遠；移除屏障後又靠近', f'線＝30 個種子的平均；帶狀範圍＝平均的 95% 信賴區間（t 分布）；有屏障時遷徙率 0.5%；\n種子 506 的右區曾經沒有蟲，那幾代右區 n＝29；{SEED_NOTE}')
     for key, yl, fn, ttl, dec in [('gap', '左右平均體色差距 |左區 − 右區|', 'exp5_左右差距.png', '左右差距：有屏障時較大，移除屏障後下降', 1), ('Q', '左右區域體色差異 η²（0–1）', 'exp5_eta2.png', '體色變異中由「左右區」解釋的比例，趨勢相同', 2)]:
         fig, ax = new(9, 5); E.band(ax, key, dec=dec); ax.set_ylim(bottom=0); vline(ax, 100, '有屏障組移除屏障'); ax.set_xlabel(XG); ax.set_ylabel(yl); E.save(fig, fn, ttl, BAND_NOTE)
-    fig, axs = new(13.4, 4.8, 1, 2, sharey=True)
+    fig, axs = new(10.4, 4.8, 1, 2, sharey=True)
     for ax, g in zip(axs, (W, N)):
         its = []
         for k, c, lab in (('nR', RC, '右區'), ('nL', LR, '左區')):
@@ -623,7 +625,7 @@ def exp6():
     mu = {k: describe(E.per_seed(M, k, 0, 99)) for k in ('mutA', 'mutC', 'mutPerKid')}; mz = int(df[df.group == Z][['mutA', 'mutC']].fillna(0).sum().sum()); better = int((E.at(M, 100, 'D') < E.at(Z, 100, 'D')).sum()); write_dists(E, True)
     loss = 1 - E.at(Z, 100, 'gA').mean() / E.at(Z, 0, 'gA').mean()
     fig, ax = new(); E.band(ax, 'gA', dec=2); ax.set_ylim(bottom=0); ax.set_xlabel(XG); ax.set_ylabel('體色等位基因效應值標準差'); E.save(fig, 'exp6_遺傳效應值標準差.png', '有突變時遺傳變異增加，沒有突變時逐代流失', BAND_NOTE + '；兩組都有天敵')
-    fig, axs = new(13.4, 4.8, 1, 3, sharey=True); xs = np.arange(35) * 2 - 30 + 1
+    fig, axs = new(11, 4.8, 1, 3, sharey=True); xs = np.arange(35) * 2 - 30 + 1
     PR = {(g, t): allele_props(E, g, t).mean(0) * 100 for g in (Z, M) for t in (0, 50, 100)}; top = max(v.max() for v in PR.values())
     for ax, t in zip(axs, (0, 50, 100)):
         for g in (Z, M): ax.plot(xs, PR[(g, t)], color=COL[g], lw=2, label=f'{g}（n＝30）')
