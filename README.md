@@ -28,6 +28,7 @@
 - `tests/text_only.js`：確認兩版網頁只改文字（需要 acorn）
 - `tests/page_same.js`：新舊網頁用相同種子與設定跑，結果與 CSV 資料列必須完全相同（需要 playwright）
 - `analysis/v2.2-validation/`：族群下降、天敵、地理隔離的數據驗證（計畫、程式、每代原始數據、報告）
+- `analysis/v2.2.2-research/`：正式研究報告的數據（五項實驗 × 種子 501–530）：計畫、程式、原始數據、統計、圖表與 `REPORT.md`
 - `data/README.md`：data 資料夾各檔案與欄位的說明
 - `src/exp2.js`：預設設定長期穩定性、左右兩種背景有無屏障的比較
 - `src/inv.js`、`src/inv2.js`：穩定性天擇標準差為何沒有下降的調查（`sim_v21.js` 是舊版 V2.1 核心，用來對照）
